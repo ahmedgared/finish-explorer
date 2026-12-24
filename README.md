@@ -12,8 +12,8 @@ GPU-rendered, written in Rust, one small exe.</p>
 
 ## Download
 
-- **Installer:** [FinishExplorer-setup.exe](https://github.com/ahmedgared/finish-explorer/releases/download/v0.15.1/FinishExplorer-setup.exe) — Start menu entry, uninstaller, an entry in Settings › Apps.
-- **Portable:** [FinishExplorer-windows-x64.zip](https://github.com/ahmedgared/finish-explorer/releases/download/v0.15.1/FinishExplorer-windows-x64.zip) — unzip it and run `FinishExplorer.exe`.
+- **Installer:** [FinishExplorer-setup.exe](https://github.com/ahmedgared/finish-explorer/releases/download/v0.15.3/FinishExplorer-0.15.3-setup.exe) — Start menu entry, uninstaller, an entry in Settings › Apps.
+- **Portable:** [FinishExplorer-windows-x64.zip](https://github.com/ahmedgared/finish-explorer/releases/download/v0.15.3/FinishExplorer-windows-x64.zip) — unzip it and run `FinishExplorer.exe`.
 
 Every release: https://github.com/ahmedgared/finish-explorer/releases
 
