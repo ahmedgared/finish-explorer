@@ -6,7 +6,7 @@
 ; the bottom. Inno Setup 6.7's own dark style does the window, the buttons and the title bar;
 ; nothing else is needed (no plugins, no native dependencies).
 #define AppName "Finish Explorer"
-#define AppVersion "0.16.0"
+#define AppVersion "0.16.1"
 #define AppExe "FinishExplorer.exe"
 
 [Setup]
@@ -21,6 +21,10 @@ DefaultGroupName={#AppName}
 ; Per-user by default: no UAC, the app can update itself silently later, and nothing is written
 ; outside this user's profile.
 PrivilegesRequired=lowest
+; A running copy is closed and replaced: without this the old exe kept running and the new
+; build looked like it had not installed at all.
+CloseApplications=force
+RestartApplications=no
 DisableWelcomePage=yes
 DisableDirPage=yes
 DisableProgramGroupPage=yes

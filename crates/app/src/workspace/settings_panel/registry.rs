@@ -246,7 +246,7 @@ pub(super) static GROUPS: &[GroupDef] = &[
         PageId::Appearance,
         Some("settings.group_type"),
     ),
-    GroupDef::bare(GroupId::Themes, PageId::Themes),
+    GroupDef::bare(GroupId::Themes, PageId::Themes).note("settings.group_themes_note"),
     GroupDef::boxed(
         GroupId::Shown,
         PageId::Browsing,
