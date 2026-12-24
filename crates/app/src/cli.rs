@@ -50,11 +50,12 @@ pub(crate) struct Args {
     pub(crate) from_setup: bool,
 }
 
-/// `arke --version`: prints the version (and commit) and exits, starting nothing else. What the
-/// packaging tests run to see that the program starts on a system.
+/// `FinishExplorer.exe --version`: prints the version, the commit and the path of the exe, then
+/// exits, starting nothing else. What the packaging tests run to see that the program starts on a
+/// system, and how a report says which build is on disk.
 pub(crate) const VERSION_ARG: &str = "--version";
 
-/// What [`VERSION_ARG`] does: `arke 0.12.2 (1a2b3c4d)`.
+/// What [`VERSION_ARG`] does: `Finish Explorer 0.12.2 (1a2b3c4d)`, then the path of the exe.
 pub(crate) fn print_version() -> std::process::ExitCode {
     // A GUI program has no console of its own: write to the one it was started from.
     crate::bench_index::console::attach();
@@ -62,14 +63,16 @@ pub(crate) fn print_version() -> std::process::ExitCode {
         crate::build_info::VERSION,
         crate::build_info::COMMIT,
     ));
+    crate::bench_index::console::stdout(&format!("{}\n", crate::build_info::exe_path()));
     std::process::ExitCode::SUCCESS
 }
 
 fn version_line(version: &str, commit: &str) -> String {
+    let name = crate::build_info::APP_NAME;
     if commit.is_empty() {
-        format!("arke {version}\n")
+        format!("{name} {version}\n")
     } else {
-        format!("arke {version} ({commit})\n")
+        format!("{name} {version} ({commit})\n")
     }
 }
 
@@ -293,9 +296,12 @@ mod arg_tests {
     fn the_version_line_names_the_commit_when_known() {
         assert_eq!(
             version_line("0.12.2", "1a2b3c4d"),
-            "arke 0.12.2 (1a2b3c4d)\n"
+            "Finish Explorer 0.12.2 (1a2b3c4d)\n"
         );
-        assert_eq!(version_line("0.13.0-rc.1", ""), "arke 0.13.0-rc.1\n");
+        assert_eq!(
+            version_line("0.13.0-rc.1", ""),
+            "Finish Explorer 0.13.0-rc.1\n"
+        );
     }
 
     #[test]

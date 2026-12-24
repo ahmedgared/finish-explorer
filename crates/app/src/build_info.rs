@@ -43,6 +43,14 @@ const THIRD_PARTY_LICENSES: &[u8] =
 /// crates').
 pub(crate) const THIRD_PARTY_NOTICES: &str = include_str!("../../../THIRD_PARTY_NOTICES.md");
 
+/// Where this copy runs from: the file on disk whose version Settings › About shows, so a
+/// report can say which build is actually running rather than which one was installed.
+pub(crate) fn exe_path() -> String {
+    std::env::current_exe()
+        .map(|path| path.display().to_string())
+        .unwrap_or_default()
+}
+
 /// What Settings › About › Licenses shows: Arke's notice and license, the third-party notices, then
 /// every crate's license text.
 pub(crate) fn licenses_text() -> String {

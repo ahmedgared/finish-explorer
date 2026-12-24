@@ -211,6 +211,13 @@ fn about_header() -> AnyElement {
                 )
                 .child(
                     div()
+                        .debug_selector(|| "about-exe-path".to_owned())
+                        .text_size(theme::fs_11())
+                        .text_color(theme::text_muted())
+                        .child(readable(crate::build_info::exe_path())),
+                )
+                .child(
+                    div()
                         .debug_selector(|| "about-maintainer".to_owned())
                         .text_size(theme::fs_13())
                         .flex()

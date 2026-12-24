@@ -6,7 +6,7 @@
 ; the bottom. Inno Setup 6.7's own dark style does the window, the buttons and the title bar;
 ; nothing else is needed (no plugins, no native dependencies).
 #define AppName "Finish Explorer"
-#define AppVersion "0.16.1"
+#define AppVersion "0.16.2"
 #define AppExe "FinishExplorer.exe"
 
 [Setup]
@@ -249,6 +249,20 @@ begin
     WizardForm.ClientWidth - WizardForm.CancelButton.Width - ScaleX(16);
   WizardForm.CancelButton.Top :=
     WizardForm.ClientHeight - WizardForm.CancelButton.Height - ScaleY(12);
+end;
+
+{ Stop a copy that is still running before Setup writes the files: a running exe cannot be
+  replaced, which is how a new build once looked as if it had not installed. The indexer goes too,
+  since it loads the same binaries. Best effort: a process that is not running is not an error. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM FinishExplorer.exe /T', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM arke-indexd.exe /T', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := '';
 end;
 
 procedure InitializeWizard();
