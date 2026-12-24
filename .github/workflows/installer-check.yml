@@ -1,0 +1,38 @@
+# Compiles the installer on its own, in about a minute, so a broken .iss shows up without
+# waiting for the whole Windows build. It stages placeholder files where the real build puts
+# the program, then runs Inno Setup's compiler on the same script the build uses.
+name: installer-check
+
+on:
+  push:
+    paths:
+      - "installer/**"
+      - ".github/workflows/installer-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: stage placeholder program files
+        shell: pwsh
+        run: |
+          $dir = "dist\FinishExplorer"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $files = @("FinishExplorer.exe", "arke-indexd.exe", "arke-video-host.exe", "NOTICE",
+                     "LICENSE", "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES.md", "FINISH-EXPLORER.md")
+          foreach ($f in $files) { Set-Content -Path (Join-Path $dir $f) -Value "placeholder" -Encoding ascii }
+
+      - name: compile the installer
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup not on this runner" }
+          & $iscc "installer\finish-explorer.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+          Get-ChildItem dist | Format-Table Name, Length
