@@ -172,7 +172,8 @@ begin
   { A failure here must never stop the installation: the page falls back to Inno's own. }
   try
     WizardForm.InstallingPage.Color := PageBg;
-    WizardForm.InstallingLabel.Visible := False;
+    WizardForm.PageNameLabel.Visible := False;
+    WizardForm.PageDescriptionLabel.Visible := False;
     WizardForm.StatusLabel.Visible := False;
     WizardForm.FilenameLabel.Visible := False;
     WizardForm.ProgressGauge.Visible := False;
@@ -231,7 +232,8 @@ begin
   { Setup shows its own labels and gauge when the page opens; they stay hidden. }
   if CurPageID = wpInstalling then
   begin
-    WizardForm.InstallingLabel.Visible := False;
+    WizardForm.PageNameLabel.Visible := False;
+    WizardForm.PageDescriptionLabel.Visible := False;
     WizardForm.StatusLabel.Visible := False;
     WizardForm.FilenameLabel.Visible := False;
     WizardForm.ProgressGauge.Visible := False;
