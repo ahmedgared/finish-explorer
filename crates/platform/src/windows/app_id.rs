@@ -44,9 +44,9 @@ use windows::core::PCWSTR;
 use crate::types::WindowRef;
 
 /// The installed copy's ID (the installer's shortcuts carry it too, `installer/arke.iss`).
-pub const INSTALLED: &str = "Koimsurai.Arke";
+pub const INSTALLED: &str = "AhmedRabie.FinishExplorer";
 
-/// What a relaunch shows: Arke's name.
+/// What a relaunch shows: this build's name.
 const DISPLAY_NAME: &str = "Finish Explorer";
 
 /// The window properties Arke sets, the ID first.

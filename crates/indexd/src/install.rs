@@ -38,9 +38,9 @@ use windows::Win32::UI::Shell::{FOLDERID_ProgramFiles, KNOWN_FOLDER_FLAG, SHGetK
 use windows::core::{Owned, PCWSTR, PWSTR};
 
 const DISPLAY_NAME: &str = "Finish Explorer Index";
-const DESCRIPTION: &str = "Lets Arke see file changes on NTFS drives instantly, including \
-    changes made while Arke was closed (reads the change journal; never reads file contents). \
-    Installed only when you choose it in Arke; remove it there.";
+const DESCRIPTION: &str = "Lets Finish Explorer see file changes on NTFS drives instantly, \
+    including changes made while Finish Explorer was closed (reads the change journal; never \
+    reads file contents). Installed only when you choose it in Finish Explorer; remove it there.";
 
 /// A service or service control manager handle, closed when dropped.
 struct Handle(Owned<SC_HANDLE>);
