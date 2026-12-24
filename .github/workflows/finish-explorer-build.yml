@@ -42,11 +42,23 @@ jobs:
       - name: stage the portable folder
         shell: bash
         run: |
-          out=target/x86_64-pc-windows-msvc/release-fast
+          set -euo pipefail
+          # Without --target, cargo puts the exes in target/<profile>/; with it, in
+          # target/<triple>/<profile>/. Find them instead of hard-coding one layout.
+          app=$(find target -maxdepth 3 -type f -name 'arke.exe' | head -1)
+          idx=$(find target -maxdepth 3 -type f -name 'arke-indexd.exe' | head -1)
+          vid=$(find target -maxdepth 3 -type f -name 'arke-video-host.exe' | head -1)
+          for f in "$app" "$idx" "$vid"; do
+            if [ -z "$f" ]; then
+              echo "::error::a built exe is missing; target/ holds:"
+              find target -maxdepth 3 -type f -name '*.exe' || true
+              exit 1
+            fi
+          done
           mkdir -p dist/FinishExplorer
-          cp "$out/arke.exe"             dist/FinishExplorer/FinishExplorer.exe
-          cp "$out/arke-indexd.exe"      dist/FinishExplorer/arke-indexd.exe
-          cp "$out/arke-video-host.exe"  dist/FinishExplorer/arke-video-host.exe
+          cp "$app" dist/FinishExplorer/FinishExplorer.exe
+          cp "$idx" dist/FinishExplorer/arke-indexd.exe
+          cp "$vid" dist/FinishExplorer/arke-video-host.exe
           cp NOTICE LICENSE THIRD_PARTY_NOTICES.md THIRD_PARTY_LICENSES.md FINISH-EXPLORER.md dist/FinishExplorer/
           ls -l dist/FinishExplorer
 
