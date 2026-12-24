@@ -29,7 +29,7 @@ jobs:
         with:
           shared-key: finish-explorer
 
-      - name: build (release-fast: no LTO, much quicker than the fat-LTO release profile)
+      - name: build (release-fast, no LTO, much quicker than the fat-LTO release profile)
         shell: bash
         env:
           ARKE_VERSION: "0.15.0"
