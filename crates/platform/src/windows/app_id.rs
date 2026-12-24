@@ -47,7 +47,7 @@ use crate::types::WindowRef;
 pub const INSTALLED: &str = "Koimsurai.Arke";
 
 /// What a relaunch shows: Arke's name.
-const DISPLAY_NAME: &str = "Arke";
+const DISPLAY_NAME: &str = "Finish Explorer";
 
 /// The window properties Arke sets, the ID first.
 const KEYS: [PROPERTYKEY; 4] = [

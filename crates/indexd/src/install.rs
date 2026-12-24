@@ -37,7 +37,7 @@ use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitFo
 use windows::Win32::UI::Shell::{FOLDERID_ProgramFiles, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath};
 use windows::core::{Owned, PCWSTR, PWSTR};
 
-const DISPLAY_NAME: &str = "Arke Index";
+const DISPLAY_NAME: &str = "Finish Explorer Index";
 const DESCRIPTION: &str = "Lets Arke see file changes on NTFS drives instantly, including \
     changes made while Arke was closed (reads the change journal; never reads file contents). \
     Installed only when you choose it in Arke; remove it there.";
