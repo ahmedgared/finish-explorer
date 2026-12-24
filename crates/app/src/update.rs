@@ -1657,8 +1657,11 @@ fn run_setup(exe: &Path, cx: &mut App) {
     .detach();
 }
 
-/// The installer's flags for an update: no wizard, no questions (`installer/arke.iss`).
-pub(crate) const SETUP_SILENT: [&str; 3] = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"];
+/// The installer's flags for an update: `/SILENT` runs it without any question, but the installer
+/// still shows its own window (the progress ring and the steps), which is what a user updating
+/// should see; `/VERYSILENT` would hide it, and is not used for updates. `/NORESTART` keeps a
+/// restart from happening behind the user's back (`installer/finish-explorer.iss`).
+pub(crate) const SETUP_SILENT: [&str; 3] = ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"];
 /// With [`SETUP_SILENT`] for a per-user install: no RedirectionGuard. Inno Setup would pass it on
 /// to the Arke it starts, which then couldn't open junctions a standard user made (#406), and a
 /// Setup that runs as the user without approval has nothing for it to guard. An all-users install's
@@ -2071,7 +2074,7 @@ mod tests {
         assert_eq!(
             setup_flags(true),
             [
-                "/VERYSILENT",
+                "/SILENT",
                 "/SUPPRESSMSGBOXES",
                 "/NORESTART",
                 "/NOREDIRECTIONGUARD"
@@ -2080,7 +2083,7 @@ mod tests {
         // An all-users install's Setup runs elevated: it keeps the protection.
         assert_eq!(
             setup_flags(false),
-            ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
+            ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
         );
     }
 
