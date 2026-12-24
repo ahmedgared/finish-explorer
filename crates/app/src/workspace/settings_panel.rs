@@ -62,6 +62,7 @@ mod shortcuts;
 mod sorting;
 mod startup;
 mod tabs_sidebar;
+mod themes;
 mod tiles;
 
 use registry::{PAGES, PageDef};
@@ -163,7 +164,7 @@ pub(crate) struct SettingsPanel {
     /// icons (#772), as the collapsed sidebar opens over the content.
     nav_flyout: NavFlyout,
     /// The theme tiles and the accent swatches, one tab stop each (#322).
-    radios: [FocusHandle; 2],
+    radios: [FocusHandle; 3],
     scroll: ScrollHandle,
     scrollbar_drag: ScrollbarDrag,
     /// The report text box in About › Report a problem, which scrolls inside the page.

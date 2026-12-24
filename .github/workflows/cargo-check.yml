@@ -1,0 +1,34 @@
+# Type-checks the app on the themes branch, so a change can be corrected before the full build
+# (which takes ten minutes) is started. Nothing is uploaded: this only answers "does it compile".
+name: cargo-check
+
+on:
+  push:
+    branches: [themes]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: toolchain
+        run: |
+          rustup show
+          rustc --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: finish-explorer
+
+      - name: check
+        shell: bash
+        env:
+          ARKE_VERSION: "0.16.0"
+          ARKE_CHANNEL: "stable"
+          ARKE_RELEASES_REPO: "ahmedgared/finish-explorer"
+        run: cargo check --locked -p arke-app --bins

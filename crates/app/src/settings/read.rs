@@ -232,7 +232,7 @@ settings! {
         whats_new_previewed autostart start_menu start_menu_offered
         onboarding_done onboarding_offered start_folder start_workspace new_tab_folder;
     lenient:
-        tab_layout tab_strip_place new_tab last_tab density search_default theme dark_shade file_icons accent
+        tab_layout tab_strip_place new_tab last_tab density search_default theme dark_shade theme_preset file_icons accent
         tint material copy_path_style start_location sort_by folders default_view nav_scope
         language drag_default update_channel_choice group_by;
     lists:

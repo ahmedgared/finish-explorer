@@ -44,6 +44,20 @@ impl TileLook {
     }
 }
 
+impl TileLook {
+    /// A named theme's colors, whatever the current theme is.
+    pub(in crate::workspace) fn preset(preset: theme::Preset) -> Self {
+        let look = theme::preset_preview(preset);
+        Self {
+            frame: look.frame,
+            paper: look.paper,
+            ink: look.ink,
+            faint: look.ink_faint,
+            accent: look.accent,
+        }
+    }
+}
+
 /// Theme tiles: preview area width and height.
 pub(super) const THEME_TILE: (f32, f32) = (120., 80.);
 

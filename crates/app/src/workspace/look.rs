@@ -43,11 +43,22 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
             _ => None,
         });
     let look = SettingsStore::global(cx).read(cx).settings.clone();
-    let accent = chosen_accent(look.accent);
-    let chosen = match look.theme {
-        crate::settings::ThemeMode::Light => Some(false),
-        crate::settings::ThemeMode::Dark => Some(true),
-        crate::settings::ThemeMode::System => None,
+    // A theme sets its own palette, accent, mode, density, radius and material.
+    let preset = look.theme_preset.preset();
+    let accent = preset.map_or_else(|| chosen_accent(look.accent), |preset| Some(preset.accent()));
+    let chosen = preset.map_or_else(
+        || match look.theme {
+            crate::settings::ThemeMode::Light => Some(false),
+            crate::settings::ThemeMode::Dark => Some(true),
+            crate::settings::ThemeMode::System => None,
+        },
+        |preset| Some(preset.dark()),
+    );
+    // A theme that asks for the material gets it; otherwise the material setting decides.
+    let material = if preset.is_some_and(theme::Preset::material) {
+        crate::settings::Material::Mica
+    } else {
+        look.material
     };
     // Run as another account than the desktop's, "System" is the desktop's (#1118).
     let dark = forced
@@ -61,6 +72,8 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
         window.refresh();
     }
     theme::set_dark_style(dark_style(look.dark_shade));
+    theme::set_preset(preset);
+    theme::set_radius_pct(preset.map_or(100, theme::Preset::radius_pct));
     theme::set_sidebar_collapsed(look.sidebar_collapsed);
     theme::set_accent(accent);
     theme::set_tint(match look.tint {
@@ -81,7 +94,7 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
     theme::set_text_size(look.text_size);
     theme::set_scale(look.ui_scale);
     theme::set_sidebar_base(look.sidebar_width);
-    theme::set_density(look.density);
+    theme::set_density(preset.map_or(look.density, |preset| preset.density()));
     theme::set_backdrop(look.background_image.clone().map(|path| {
         (
             path,
@@ -89,10 +102,10 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
         )
     }));
     // Material follows the setting; machines without Mica always get solid (Acrylic included).
-    theme::set_mica(look.material != crate::settings::Material::Solid);
-    theme::set_acrylic(look.material == crate::settings::Material::Acrylic);
+    theme::set_mica(material != crate::settings::Material::Solid);
+    theme::set_acrylic(material == crate::settings::Material::Acrylic);
     window.set_background_appearance(if theme::mica() {
-        match look.material {
+        match material {
             crate::settings::Material::MicaAlt => gpui::WindowBackgroundAppearance::MicaAltBackdrop,
             crate::settings::Material::Acrylic => gpui::WindowBackgroundAppearance::AcrylicBackdrop,
             crate::settings::Material::Mica | crate::settings::Material::Solid => {

@@ -382,6 +382,55 @@ pub(crate) enum DarkShade {
     Pure,
 }
 
+/// The theme picked in Settings › Themes: a whole look (palette, accent, density, radius,
+/// material), or Carbon, which leaves every appearance setting to the user.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ThemePreset {
+    #[default]
+    Carbon,
+    Midnight,
+    Forest,
+    Plum,
+    Pharaoh,
+    Desert,
+    Paper,
+    Rose,
+    Slate,
+}
+
+impl ThemePreset {
+    /// The theme itself; Carbon is "no theme".
+    pub(crate) const fn preset(self) -> Option<theme::Preset> {
+        match self {
+            Self::Carbon => None,
+            Self::Midnight => Some(theme::Preset::Midnight),
+            Self::Forest => Some(theme::Preset::Forest),
+            Self::Plum => Some(theme::Preset::Plum),
+            Self::Pharaoh => Some(theme::Preset::Pharaoh),
+            Self::Desert => Some(theme::Preset::Desert),
+            Self::Paper => Some(theme::Preset::Paper),
+            Self::Rose => Some(theme::Preset::Rose),
+            Self::Slate => Some(theme::Preset::Slate),
+        }
+    }
+
+    /// The one for a theme.
+    pub(crate) const fn of(preset: theme::Preset) -> Self {
+        match preset {
+            theme::Preset::Carbon => Self::Carbon,
+            theme::Preset::Midnight => Self::Midnight,
+            theme::Preset::Forest => Self::Forest,
+            theme::Preset::Plum => Self::Plum,
+            theme::Preset::Pharaoh => Self::Pharaoh,
+            theme::Preset::Desert => Self::Desert,
+            theme::Preset::Paper => Self::Paper,
+            theme::Preset::Rose => Self::Rose,
+            theme::Preset::Slate => Self::Slate,
+        }
+    }
+}
+
 /// Whose icons files, folders and drives have (#500).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1159,6 +1208,9 @@ pub(crate) struct Settings {
     pub(crate) theme: ThemeMode,
     /// Background of the dark theme.
     pub(crate) dark_shade: DarkShade,
+    /// The theme picked in Settings › Themes; it sets the palette, the accent, the density, the
+    /// corner radius and the material at once.
+    pub(crate) theme_preset: ThemePreset,
     /// Whose icons files, folders and drives have.
     pub(crate) file_icons: FileIcons,
     /// The sidebar is collapsed to a column of icons (Ctrl+B).
@@ -1549,6 +1601,7 @@ impl Default for Settings {
             tint: Tint::default(),
             material: Material::default(),
             dark_shade: DarkShade::default(),
+            theme_preset: ThemePreset::default(),
             file_icons: FileIcons::default(),
             sidebar_collapsed: false,
             sidebar_peek: false,

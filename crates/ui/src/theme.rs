@@ -713,12 +713,24 @@ scaled!(icon_sm, 12.);
 
 // --- Radii: outer - padding = inner ---
 
+// A corner radius at 100%: at the interface scale and the theme's radius percent, so a theme can
+// square the window off (Paper) or round it (Rose) without touching a single call site.
+macro_rules! radius {
+    ($name:ident, $base:expr) => {
+        #[doc = concat!(stringify!($base), " px at 100% and the usual radius, at the current scale and theme radius.")]
+        #[inline]
+        pub fn $name() -> Pixels {
+            scaled_px($base * RADIUS_PCT.load(Ordering::Relaxed) as f32 / 100.)
+        }
+    };
+}
+
 // Controls up to 24 px (subtle buttons, small icon buttons, chips), badges, keycaps, thumbnails.
-scaled!(r_4, 4.);
+radius!(r_4, 4.);
 // Controls from 26 to 32 px (buttons, text boxes), rows, menu rows, cards.
-scaled!(r_8, 8.);
+radius!(r_8, 8.);
 // Floating surfaces: menus, dropdown lists, flyouts, dialogs, toasts.
-scaled!(r_12, 12.);
+radius!(r_12, 12.);
 /// Pills, progress bars.
 pub const R_FULL: Pixels = px(999.);
 /// Line height (relative to the font size) for text in a box shorter than the default line
@@ -996,6 +1008,100 @@ pub(crate) const PURE: Palette = Palette {
     ..DARK
 };
 
+// --- Named themes (Settings › Themes) ---
+//
+// A theme is a whole look, not a colour swap: the palette below, and (applied by the app) the
+// density, the corner radius and the material. Each keeps the contrast targets its base palette
+// was tuned for, so a theme never trades legibility for character.
+
+/// Midnight: a navy paper with a cool ink, compact rows, tighter corners, mica.
+pub(crate) const MIDNIGHT: Palette = Palette {
+    ground: hex(0x070d16),
+    surface: hex(0x0e1724),
+    overlay: hex(0x172231),
+    ink: hex(0xd9e6f7),
+    signal: hex(0x5aa9ff),
+    on_signal: hex(0x06101c),
+    ..DARK
+};
+
+/// Forest: a green-black paper, a green cast in the ink, standard rows, solid.
+pub(crate) const FOREST: Palette = Palette {
+    ground: hex(0x07120d),
+    surface: hex(0x0e1a14),
+    overlay: hex(0x182620),
+    ink: hex(0xd5e8db),
+    signal: hex(0x4ade80),
+    on_signal: hex(0x04140a),
+    ..DARK
+};
+
+/// Plum: aubergine paper, a lavender ink, soft corners, mica.
+pub(crate) const PLUM: Palette = Palette {
+    ground: hex(0x0f0a15),
+    surface: hex(0x171021),
+    overlay: hex(0x221a2f),
+    ink: hex(0xe6dbf2),
+    signal: hex(0xc084fc),
+    on_signal: hex(0x150a20),
+    ..DARK
+};
+
+/// Pharaoh: a lapis paper, a papyrus ink, gold as the signal. Compact rows, solid.
+pub(crate) const PHARAOH: Palette = Palette {
+    ground: hex(0x0b1424),
+    surface: hex(0x121e32),
+    overlay: hex(0x1c2a42),
+    ink: hex(0xece0c8),
+    signal: hex(0xd4a24c),
+    on_signal: hex(0x1a1206),
+    ..DARK
+};
+
+/// Desert: sand paper with a dark brown ink and terracotta as the signal, roomy rows, mica.
+pub(crate) const DESERT: Palette = Palette {
+    ground: hex(0xe3cfae),
+    surface: hex(0xefe0c4),
+    overlay: hex(0xf7ecd6),
+    ink: hex(0x35251a),
+    signal: hex(0xa8451c),
+    on_signal: hex(0xfff8ec),
+    ..LIGHT
+};
+
+/// Paper: warm off-white with an amber signal and the sharpest corners.
+pub(crate) const PAPER: Palette = Palette {
+    ground: hex(0xf1ebdf),
+    surface: hex(0xfaf6ee),
+    overlay: hex(0xfffdf8),
+    ink: hex(0x2b241a),
+    signal: hex(0xb45309),
+    on_signal: hex(0xfff8ec),
+    ..LIGHT
+};
+
+/// Rose: a rose paper with a rose signal, roomy rows, soft corners, mica.
+pub(crate) const ROSE: Palette = Palette {
+    ground: hex(0xf6ebee),
+    surface: hex(0xfdf7f8),
+    overlay: hex(0xffffff),
+    ink: hex(0x2c1f25),
+    signal: hex(0xbe123c),
+    on_signal: hex(0xfff7f8),
+    ..LIGHT
+};
+
+/// Slate: a cool grey paper with a blue signal, compact rows.
+pub(crate) const SLATE: Palette = Palette {
+    ground: hex(0xe7ebf1),
+    surface: hex(0xf7f9fc),
+    overlay: hex(0xffffff),
+    ink: hex(0x19202a),
+    signal: hex(0x0f6fc4),
+    on_signal: hex(0xf6fbff),
+    ..LIGHT
+};
+
 /// Which dark theme is used.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[repr(u8)]
@@ -1018,6 +1124,196 @@ impl DarkStyle {
             Self::Pure => &PURE,
         }
     }
+}
+
+/// A named theme (Settings › Themes): the palette and the other appearance settings it sets.
+///
+/// [`Preset::Carbon`] is the default and means "no theme": every appearance setting stays the
+/// user's own, exactly as before themes existed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[repr(u8)]
+pub enum Preset {
+    #[default]
+    Carbon,
+    Midnight,
+    Forest,
+    Plum,
+    Pharaoh,
+    Desert,
+    Paper,
+    Rose,
+    Slate,
+}
+
+impl Preset {
+    /// Every theme, in the order the gallery shows them.
+    pub const ALL: [Self; 9] = [
+        Self::Carbon,
+        Self::Midnight,
+        Self::Forest,
+        Self::Plum,
+        Self::Pharaoh,
+        Self::Desert,
+        Self::Paper,
+        Self::Rose,
+        Self::Slate,
+    ];
+
+    /// Its name's locale key.
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Carbon => "themes.carbon",
+            Self::Midnight => "themes.midnight",
+            Self::Forest => "themes.forest",
+            Self::Plum => "themes.plum",
+            Self::Pharaoh => "themes.pharaoh",
+            Self::Desert => "themes.desert",
+            Self::Paper => "themes.paper",
+            Self::Rose => "themes.rose",
+            Self::Slate => "themes.slate",
+        }
+    }
+
+    /// One line on what it changes, for its card (a locale key).
+    pub const fn note(self) -> &'static str {
+        match self {
+            Self::Carbon => "themes.carbon_note",
+            Self::Midnight => "themes.midnight_note",
+            Self::Forest => "themes.forest_note",
+            Self::Plum => "themes.plum_note",
+            Self::Pharaoh => "themes.pharaoh_note",
+            Self::Desert => "themes.desert_note",
+            Self::Paper => "themes.paper_note",
+            Self::Rose => "themes.rose_note",
+            Self::Slate => "themes.slate_note",
+        }
+    }
+
+    /// Its palette. [`Preset::Carbon`] has none of its own.
+    const fn palette(self) -> &'static Palette {
+        match self {
+            Self::Carbon => &DARK,
+            Self::Midnight => &MIDNIGHT,
+            Self::Forest => &FOREST,
+            Self::Plum => &PLUM,
+            Self::Pharaoh => &PHARAOH,
+            Self::Desert => &DESERT,
+            Self::Paper => &PAPER,
+            Self::Rose => &ROSE,
+            Self::Slate => &SLATE,
+        }
+    }
+
+    /// Whether it is a dark theme.
+    pub const fn dark(self) -> bool {
+        matches!(
+            self,
+            Self::Carbon | Self::Midnight | Self::Forest | Self::Plum | Self::Pharaoh
+        )
+    }
+
+    /// Its accent (0xRRGGBB).
+    pub const fn accent(self) -> u32 {
+        match self {
+            Self::Carbon => ARKE_ACCENT,
+            Self::Midnight => 0x005a_a9ff,
+            Self::Forest => 0x004a_de80,
+            Self::Plum => 0x00c0_84fc,
+            Self::Pharaoh => 0x00d4_a24c,
+            Self::Desert => 0x00a8_451c,
+            Self::Paper => 0x00b4_5309,
+            Self::Rose => 0x00be_123c,
+            Self::Slate => 0x000f_6fc4,
+        }
+    }
+
+    /// How tightly it packs rows.
+    pub const fn density(self) -> Density {
+        match self {
+            Self::Midnight | Self::Pharaoh | Self::Slate => Density::Compact,
+            Self::Desert | Self::Rose => Density::Comfortable,
+            _ => Density::Standard,
+        }
+    }
+
+    /// Its corner radius, in percent of the usual one.
+    pub const fn radius_pct(self) -> u32 {
+        match self {
+            Self::Paper => 40,
+            Self::Midnight => 70,
+            Self::Pharaoh | Self::Slate => 85,
+            Self::Desert => 120,
+            Self::Plum => 140,
+            Self::Rose => 150,
+            _ => 100,
+        }
+    }
+
+    /// Whether it wants the window's material (Mica/Acrylic) behind the paper.
+    pub const fn material(self) -> bool {
+        matches!(self, Self::Midnight | Self::Plum | Self::Desert | Self::Rose)
+    }
+}
+
+/// The theme in use; `None` is [`Preset::Carbon`], no theme.
+static PRESET: AtomicU8 = AtomicU8::new(NO_PRESET);
+
+/// [`PRESET`]'s "none".
+const NO_PRESET: u8 = u8::MAX;
+
+/// The theme in use, if one is.
+pub fn preset() -> Option<Preset> {
+    let raw = PRESET.load(Ordering::Relaxed);
+    if raw == NO_PRESET {
+        return None;
+    }
+    Some(
+        [
+            Preset::Carbon,
+            Preset::Midnight,
+            Preset::Forest,
+            Preset::Plum,
+            Preset::Pharaoh,
+            Preset::Desert,
+            Preset::Paper,
+            Preset::Rose,
+            Preset::Slate,
+        ][usize::from(raw).min(8)],
+    )
+}
+
+/// Switches the theme. Returns whether it changed; windows must repaint if so.
+///
+/// Only the palette and the radius live here; the app also applies the theme's mode, accent,
+/// density and material when it applies the look (`workspace::look`).
+pub fn set_preset(next: Option<Preset>) -> bool {
+    let raw = match next {
+        None | Some(Preset::Carbon) => NO_PRESET,
+        Some(preset) => preset as u8,
+    };
+    if PRESET.swap(raw, Ordering::Relaxed) == raw {
+        return false;
+    }
+    LOOK.fetch_add(1, Ordering::Relaxed);
+    true
+}
+
+/// The corner radius, in percent of the usual one (a theme's [`Preset::radius_pct`]).
+static RADIUS_PCT: AtomicU32 = AtomicU32::new(100);
+
+/// Sets the corner radius as a percent of the usual one. Returns whether it changed.
+pub fn set_radius_pct(pct: u32) -> bool {
+    let pct = pct.clamp(20, 250);
+    if RADIUS_PCT.swap(pct, Ordering::Relaxed) == pct {
+        return false;
+    }
+    LOOK.fetch_add(1, Ordering::Relaxed);
+    true
+}
+
+/// The corner radius as a percent of the usual one.
+pub fn radius_pct() -> u32 {
+    RADIUS_PCT.load(Ordering::Relaxed)
 }
 
 /// What differs between the dark styles besides the palette.
@@ -1557,11 +1853,27 @@ fn dark_shade() -> &'static DarkShade {
 }
 
 fn p() -> &'static Palette {
+    if let Some(preset) = preset() {
+        return preset.palette();
+    }
     if is_dark() { dark_palette() } else { &LIGHT }
 }
 
 const fn alpha(c: Rgba, a: f32) -> Rgba {
     Rgba { a, ..c }
+}
+
+/// What a theme's card shows: its paper, its frame, its ink and its accent, whatever the
+/// current theme and the user's tints are.
+pub fn preset_preview(preset: Preset) -> ModePreview {
+    let palette = preset.palette();
+    ModePreview {
+        frame: palette.ground,
+        paper: palette.surface,
+        ink: alpha(palette.ink, palette.a_muted),
+        ink_faint: alpha(palette.ink, palette.a_disabled),
+        accent: hex(preset.accent()),
+    }
 }
 
 /// Interpolates between two colors including alpha, for animation frames.

@@ -8981,3 +8981,44 @@ settings.search_default_arke:
   uk: Власні файли Finish Explorer
   sk: Vlastné súbory Finish Explorer
   cs: Vlastní soubory Finish Explorer
+
+settings.themes:
+  en: "Themes"
+settings.group_themes:
+  en: "Themes"
+themes.carbon:
+  en: "Carbon"
+themes.midnight:
+  en: "Midnight"
+themes.forest:
+  en: "Forest"
+themes.plum:
+  en: "Plum"
+themes.pharaoh:
+  en: "Pharaoh"
+themes.desert:
+  en: "Desert"
+themes.paper:
+  en: "Paper"
+themes.rose:
+  en: "Rose"
+themes.slate:
+  en: "Slate"
+themes.carbon_note:
+  en: "Your own settings: near-black paper, the Arke orange, usual corners."
+themes.midnight_note:
+  en: "Navy paper, ice ink, sky accent. Compact rows, tight corners, mica."
+themes.forest_note:
+  en: "Green-black paper, moss accent, solid. Usual rows and corners."
+themes.plum_note:
+  en: "Aubergine paper, lilac accent. Soft corners, mica."
+themes.pharaoh_note:
+  en: "Lapis paper, papyrus ink, gold accent. Compact rows, solid."
+themes.desert_note:
+  en: "Sand paper, terracotta accent. Roomy rows, round corners, mica."
+themes.paper_note:
+  en: "Warm paper, amber accent, sharp corners, solid."
+themes.rose_note:
+  en: "Rose paper, rose accent. Roomy rows, the roundest corners, mica."
+themes.slate_note:
+  en: "Cool grey paper, blue accent. Compact rows, solid."

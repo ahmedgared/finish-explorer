@@ -19,7 +19,7 @@ use rust_i18n::t;
 use super::rows::{self, group_with, needs};
 use super::{
     Page, SettingsPanel, about, appearance, arrangement, context_menu, files, general,
-    own_commands, reset, search, search_page, shortcuts, sorting, startup, tabs_sidebar,
+    own_commands, reset, search, search_page, shortcuts, sorting, startup, tabs_sidebar, themes,
 };
 use crate::assets::Icon;
 use crate::settings::{HomePart, NewTabAction, Settings, StartLocation};
@@ -33,6 +33,7 @@ use PageId as P;
 pub(super) enum PageId {
     General,
     Appearance,
+    Themes,
     Browsing,
     TabsWindows,
     SidebarHome,
@@ -60,7 +61,7 @@ pub(super) struct PageDef {
 
 /// The categories, in the order the list shows them; a line goes before the last one, which is
 /// about Arke rather than a setting.
-pub(super) const PAGES: [PageDef; 11] = [
+pub(super) const PAGES: [PageDef; 12] = [
     PageDef {
         id: PageId::General,
         title: "settings.page_general",
@@ -69,6 +70,11 @@ pub(super) const PAGES: [PageDef; 11] = [
     PageDef {
         id: PageId::Appearance,
         title: "settings.appearance",
+        icon: Icon::Theme,
+    },
+    PageDef {
+        id: PageId::Themes,
+        title: "settings.themes",
         icon: Icon::Theme,
     },
     PageDef {
@@ -122,6 +128,7 @@ pub(super) const PAGES: [PageDef; 11] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum GroupId {
     GeneralNote,
+    Themes,
     GeneralTop,
     Startup,
     Data,
@@ -209,6 +216,11 @@ impl GroupDef {
     }
 }
 
+/// The name of the theme in use, for the row's resets and the search.
+fn theme_name(preset: crate::settings::ThemePreset) -> Cow<'static, str> {
+    t!(preset.preset().unwrap_or(theme::Preset::Carbon).key())
+}
+
 /// Whether "Search this PC" is on: the rest of the Search page only matters then.
 fn global_search_on(s: &Settings) -> bool {
     s.global_search
@@ -234,6 +246,7 @@ pub(super) static GROUPS: &[GroupDef] = &[
         PageId::Appearance,
         Some("settings.group_type"),
     ),
+    GroupDef::bare(GroupId::Themes, PageId::Themes),
     GroupDef::boxed(
         GroupId::Shown,
         PageId::Browsing,
@@ -573,6 +586,15 @@ pub(super) static ROWS: &[Row] = &[
         reset::reset_all_row,
     )
     .words(&["defaults", "factory"]),
+    // Themes.
+    Row::new(
+        (P::Themes, G::Themes, 10),
+        "theme-gallery",
+        "settings.themes",
+        themes::gallery,
+    )
+    .words(&["look", "palette", "desert", "pharaoh", "dark", "light"])
+    .holds(plain!(theme_preset, |s| theme_name(s.theme_preset))),
     // Appearance.
     Row::new(
         (P::Appearance, G::Colors, 10),
