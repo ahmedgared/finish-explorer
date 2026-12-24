@@ -154,7 +154,8 @@ impl Machine {
 }
 
 /// The installer's entry in Settings > Apps (`AppId` in `installer/arke.iss`).
-const SETUP_UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{3593FF9D-559F-4CAF-98F5-21A310C846D4}_is1";
+const SETUP_UNINSTALL_KEY: &str =
+    r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{7C1E52A0-3B4D-4E7A-9F62-1B8D5C0A9E31}_is1";
 
 /// Other copies of Arke this user has: installed by the installer (for this user or for all
 /// users), by winget or by Scoop, in the usual per-user folder, or running now in this session
@@ -168,22 +169,12 @@ pub(crate) fn other_copies(exe: &Path) -> Vec<PathBuf> {
         .filter_map(|root| {
             crate::platform::windows::read_reg_string(root, SETUP_UNINSTALL_KEY, "InstallLocation")
         })
-        .map(|dir| PathBuf::from(dir).join("arke.exe"))
+        .map(|dir| PathBuf::from(dir).join("FinishExplorer.exe"))
         .collect();
     if let Some(local) = env("LOCALAPPDATA") {
-        candidates.push(local.join(r"Programs\Arke\arke.exe"));
-        // winget's portable install: Packages\Koimsurai.Arke_<source>\arke.exe
-        if let Ok(dirs) = std::fs::read_dir(local.join(r"Microsoft\WinGet\Packages")) {
-            candidates.extend(
-                dirs.flatten()
-                    .filter(|d| {
-                        d.file_name()
-                            .to_string_lossy()
-                            .starts_with("Koimsurai.Arke_")
-                    })
-                    .map(|d| d.path().join("arke.exe")),
-            );
-        }
+        // Only this build's own folder: an Arke installed here is another program, not another
+        // copy of Finish Explorer, and its files are never this uninstaller's to touch.
+        candidates.push(local.join(r"Programs\Finish Explorer\FinishExplorer.exe"));
     }
     let scoop_roots = [
         env("SCOOP"),
