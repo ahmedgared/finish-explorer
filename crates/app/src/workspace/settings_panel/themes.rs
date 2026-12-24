@@ -11,14 +11,15 @@
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, Context, IntoElement, ParentElement, Styled, div, px};
+use gpui::{AnyElement, App, Context, IntoElement, ParentElement, Styled, div, prelude::*, px};
 use rust_i18n::t;
 
 use super::rows::set;
 use super::tiles::{Held, Pick, TileLook, mini_window, pick, radio_group};
 use super::{Page, SettingsPanel};
+use crate::a11y::A11yExt as _;
 use crate::settings::ThemePreset;
-use crate::theme::{self, Preset, UiFont as _};
+use crate::theme::{self, Preset};
 
 /// A card's width and the height of its preview.
 const CARD: (f32, f32) = (176., 104.);

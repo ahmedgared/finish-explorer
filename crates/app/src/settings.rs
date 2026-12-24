@@ -401,32 +401,32 @@ pub(crate) enum ThemePreset {
 
 impl ThemePreset {
     /// The theme itself; Carbon is "no theme".
-    pub(crate) const fn preset(self) -> Option<theme::Preset> {
+    pub(crate) const fn preset(self) -> Option<crate::theme::Preset> {
         match self {
             Self::Carbon => None,
-            Self::Midnight => Some(theme::Preset::Midnight),
-            Self::Forest => Some(theme::Preset::Forest),
-            Self::Plum => Some(theme::Preset::Plum),
-            Self::Pharaoh => Some(theme::Preset::Pharaoh),
-            Self::Desert => Some(theme::Preset::Desert),
-            Self::Paper => Some(theme::Preset::Paper),
-            Self::Rose => Some(theme::Preset::Rose),
-            Self::Slate => Some(theme::Preset::Slate),
+            Self::Midnight => Some(crate::theme::Preset::Midnight),
+            Self::Forest => Some(crate::theme::Preset::Forest),
+            Self::Plum => Some(crate::theme::Preset::Plum),
+            Self::Pharaoh => Some(crate::theme::Preset::Pharaoh),
+            Self::Desert => Some(crate::theme::Preset::Desert),
+            Self::Paper => Some(crate::theme::Preset::Paper),
+            Self::Rose => Some(crate::theme::Preset::Rose),
+            Self::Slate => Some(crate::theme::Preset::Slate),
         }
     }
 
     /// The one for a theme.
-    pub(crate) const fn of(preset: theme::Preset) -> Self {
+    pub(crate) const fn of(preset: crate::theme::Preset) -> Self {
         match preset {
-            theme::Preset::Carbon => Self::Carbon,
-            theme::Preset::Midnight => Self::Midnight,
-            theme::Preset::Forest => Self::Forest,
-            theme::Preset::Plum => Self::Plum,
-            theme::Preset::Pharaoh => Self::Pharaoh,
-            theme::Preset::Desert => Self::Desert,
-            theme::Preset::Paper => Self::Paper,
-            theme::Preset::Rose => Self::Rose,
-            theme::Preset::Slate => Self::Slate,
+            crate::theme::Preset::Carbon => Self::Carbon,
+            crate::theme::Preset::Midnight => Self::Midnight,
+            crate::theme::Preset::Forest => Self::Forest,
+            crate::theme::Preset::Plum => Self::Plum,
+            crate::theme::Preset::Pharaoh => Self::Pharaoh,
+            crate::theme::Preset::Desert => Self::Desert,
+            crate::theme::Preset::Paper => Self::Paper,
+            crate::theme::Preset::Rose => Self::Rose,
+            crate::theme::Preset::Slate => Self::Slate,
         }
     }
 }
