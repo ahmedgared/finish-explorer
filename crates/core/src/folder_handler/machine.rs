@@ -30,9 +30,9 @@ pub const RUN_AS: &str = "Interactive User";
 /// installer's).
 pub const MARK_VALUE: &str = "RegisteredBy";
 /// [`MARK_VALUE`]'s text.
-pub const MARK: &str = "Open folders in Arke";
+pub const MARK: &str = "Open folders in Finish Explorer";
 /// The class's name, as the installer writes it.
-const NAME: &str = "Arke";
+const NAME: &str = "Finish Explorer";
 
 /// `Software\Classes\CLSID\{class}`.
 fn class_key() -> String {
@@ -230,9 +230,9 @@ mod tests {
 
     const EXE: &str = r"C:\Users\me\Tools\Arke\arke.exe";
     const SERVER: &str =
-        r"Software\Classes\CLSID\{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}\LocalServer32";
-    const CLASS: &str = r"Software\Classes\CLSID\{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}";
-    const APP_ID: &str = r"Software\Classes\AppID\{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}";
+        r"Software\Classes\CLSID\{C9871E2C-5D62-41D5-8113-101A6198708E}\LocalServer32";
+    const CLASS: &str = r"Software\Classes\CLSID\{C9871E2C-5D62-41D5-8113-101A6198708E}";
+    const APP_ID: &str = r"Software\Classes\AppID\{C9871E2C-5D62-41D5-8113-101A6198708E}";
 
     fn exe() -> &'static Path {
         Path::new(EXE)

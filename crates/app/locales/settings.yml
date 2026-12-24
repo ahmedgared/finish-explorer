@@ -5678,6 +5678,9 @@ settings.version_line:
   uk: Версія %{version}
   sk: Verzia %{version}
   cs: Verze %{version}
+# Who maintains this build (this fork's author), on the About page beside the upstream copyright.
+settings.about_maintainer:
+  en: "Maintained by"
 settings.about_legal:
   en: "Free software that you can pass on under the AGPL-3.0, with no warranty."
   zh-TW: "自由軟體，可依 AGPL-3.0 再散布，不提供任何擔保。"

@@ -211,6 +211,33 @@ fn about_header() -> AnyElement {
                 )
                 .child(
                     div()
+                        .debug_selector(|| "about-maintainer".to_owned())
+                        .text_size(theme::fs_13())
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_x(theme::s_8())
+                        .child(readable(format!(
+                            "{} {}",
+                            t!("settings.about_maintainer"),
+                            crate::build_info::MAINTAINER
+                        )))
+                        .child(
+                            crate::components::Link::new(
+                                "about-maintainer-gh",
+                                "github.com/ahmedgared".to_owned(),
+                            )
+                            .key_stop()
+                            .on_click(|_, _, cx| {
+                                super::super::update_page::open_url(
+                                    crate::build_info::MAINTAINER_URL,
+                                    cx,
+                                );
+                            }),
+                        ),
+                )
+                .child(
+                    div()
                         .debug_selector(|| "about-modified".to_owned())
                         .text_size(theme::fs_12())
                         .text_color(theme::text_muted())

@@ -89,7 +89,7 @@ pub fn owners_of_host_passwords(places: &[RemoteUrl]) -> Vec<&RemoteUrl> {
 }
 
 /// Prefix of every target name Arke writes (`Arke:...`).
-pub const TARGET_PREFIX: &str = "Arke:";
+pub const TARGET_PREFIX: &str = "Finish Explorer:";
 
 /// Whether a Credential Manager target name is one of Arke's (case as Windows compares them).
 #[must_use]

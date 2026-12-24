@@ -41,9 +41,11 @@ Source: "..\dist\FinishExplorer\THIRD_PARTY_LICENSES.md"; DestDir: "{app}"; Flag
 Source: "..\dist\FinishExplorer\FINISH-EXPLORER.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+; The AppUserModelID this build sets at run time (`crates/platform/src/windows/app_id.rs`), so a
+; pinned shortcut is the same taskbar group as the running app, and never Arke's.
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: "AhmedRabie.FinishExplorer"
 Name: "{group}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon; AppUserModelID: "AhmedRabie.FinishExplorer"
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent

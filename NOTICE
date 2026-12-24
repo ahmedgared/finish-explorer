@@ -32,5 +32,6 @@ Modifications in this build
 
 Finish Explorer is a modified version of Arke, based on Arke 0.15.0. The changes were made on
 2026-12-24: the application is renamed to Finish Explorer, it has a new icon, and its self-updater
-is removed so that it never contacts the original project and can never replace itself with an
-upstream release. The copyright notice above, and every license term, are unchanged.
+is replaced by this build's own, which updates only from its own repository
+(github.com/ahmedgared/finish-explorer) and never contacts the original project; it can never
+replace itself with an upstream release. The copyright notice above, and every license term, are unchanged.

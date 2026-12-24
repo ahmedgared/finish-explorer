@@ -8,22 +8,28 @@
 pub(crate) const VERSION: &str = env!("ARKE_VERSION");
 /// Short commit hash (empty when built outside git)
 pub(crate) const COMMIT: &str = env!("ARKE_COMMIT");
-/// GitHub repo with releases (`owner/name`); empty disables update checks.
+/// GitHub repo this build updates from (`owner/name`); empty disables update checks.
 ///
-/// Finish Explorer: empty on purpose. This build has no release feed of its own, so it never
-/// asks GitHub about a newer version and can never download one over itself (the original
-/// Arke updater would have replaced this build with an upstream release).
-pub(crate) const RELEASES_REPO: &str = "";
+/// Finish Explorer's own repository: updates come from here and nowhere else. The updater reads
+/// `releases/latest` on this repo, installs only a download whose SHA-256 matches the one the
+/// release publishes, and never looks at the upstream project.
+pub(crate) const RELEASES_REPO: &str = "ahmedgared/finish-explorer";
 /// Where Arke's source code is published (Settings › About › Source code).
 pub(crate) const SOURCE_URL: &str = "https://github.com/Koimsurai/Arke";
 /// Whose Arke is, in Settings › About; the same words in every language (NOTICE, section 7(b)).
 pub(crate) const COPYRIGHT: &str = "Copyright (C) 2026 Koimsurai";
 /// The name this build shows: the About page, the window and taskbar titles, the Start menu.
 pub(crate) const APP_NAME: &str = "Finish Explorer";
+/// Who maintains this build: his name as he writes it, shown in Settings › About beside the
+/// upstream copyright, never instead of it.
+pub(crate) const MAINTAINER: &str = "احمد ربيع";
+/// Where this build's source and releases live (Settings › About).
+pub(crate) const MAINTAINER_URL: &str = "https://github.com/ahmedgared";
 /// What this build is: a modified version of Arke (NOTICE, sections 7(b) and 7(c); the license's
 /// section 5 asks for a prominent notice of the change, with a date).
 pub(crate) const MODIFIED_NOTICE: &str = "A modified version of Arke, based on Arke 0.15.0. \
-Changes made on 2026-12-24: renamed to Finish Explorer, a new icon, and the self-updater removed. \
+Changes made on 2026-12-24: renamed to Finish Explorer, a new icon, and its self-updater \
+replaced by this build's own, which updates only from ahmedgared/finish-explorer. \
 Not affiliated with or supported by the original author.";
 /// Arke's own notice and license, first in Settings › About › Licenses.
 const NOTICE: &str = include_str!("../../../NOTICE");

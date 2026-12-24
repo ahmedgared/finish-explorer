@@ -12,10 +12,11 @@ endorsed by or supported by Koimsurai.
   (`crates/app/src/build_info.rs`, `crates/app/locales/*.yml`, `crates/app/arke.rc`).
 - **Icon.** New artwork, no Arke logo: `crates/app/assets/brand/finish-explorer.svg`,
   `finish-explorer-small.svg`, and the generated `arke.ico`, `arke-32.png`, `arke-96.png`.
-- **Self-updater removed.** `build_info::RELEASES_REPO` is empty, which disables every update
-  check, download and install path (`update.rs`, `update_quiet.rs`, `whats_new.rs`). The minisign
-  key in `update_sig.rs` is not the upstream key either, so no upstream release can verify. This
-  build never contacts `Koimsurai/Arke`.
+- **Its own self-updater.** `build_info::RELEASES_REPO` is `ahmedgared/finish-explorer`, so
+  updates come from this build's own repository and nowhere else: the updater reads that repo's
+  `releases/latest`, takes the `FinishExplorer-<version>-setup.exe` asset, and installs it only
+  when its SHA-256 matches the `digest` the release publishes (no digest, no update). It runs the
+  installer silently and exits. Nothing in the update path refers to `Koimsurai/Arke`.
 - **Its own data.** `arke_platform::paths::APP_DIR` is `Finish Explorer`, so it keeps its settings
   apart from an installed Arke, and its Start menu shortcut is `Finish Explorer.lnk`.
 - **Legal notices kept.** The `Copyright (C) 2026 Koimsurai` notice stays in every source file and

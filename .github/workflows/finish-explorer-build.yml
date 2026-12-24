@@ -1,8 +1,8 @@
 # Builds Finish Explorer (a renamed build of Arke) for Windows x64 on GitHub's own Windows
 # runner, and uploads a ready-to-unpack folder plus an installer.
 #
-# Nothing here contacts the upstream Arke project, and the built app cannot update itself:
-# ARKE_RELEASES_REPO is deliberately empty (see crates/app/src/build_info.rs).
+# Nothing here contacts the upstream Arke project: the built app updates itself from this
+# repository only (build_info::RELEASES_REPO, see crates/app/src/build_info.rs).
 name: finish-explorer
 
 on:
@@ -32,9 +32,9 @@ jobs:
       - name: build (release-fast, no LTO, much quicker than the fat-LTO release profile)
         shell: bash
         env:
-          ARKE_VERSION: "0.15.0"
+          ARKE_VERSION: "0.15.2"
           ARKE_CHANNEL: "stable"
-          ARKE_RELEASES_REPO: ""
+          ARKE_RELEASES_REPO: "ahmedgared/finish-explorer"
         run: |
           cargo build --locked --profile release-fast \
             -p arke-app -p arke-indexd -p arke-video-host --bins

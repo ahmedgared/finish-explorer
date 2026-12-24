@@ -33,6 +33,10 @@ use crate::build_info::{self, Channel};
 /// taking over).
 pub(crate) const AFTER_UPDATE_ARG: &str = "--after-update";
 
+/// What every release asset of this build starts with: `FinishExplorer-<version>...`
+/// (`FinishExplorer-0.15.2-setup.exe`, `FinishExplorer-0.15.2.exe`).
+const ASSET_PREFIX: &str = "FinishExplorer";
+
 // ───────────────────────── Version ─────────────────────────
 
 /// SemVer, only as much as comparison needs.
@@ -151,8 +155,10 @@ pub(crate) struct Release {
     pub(crate) size: u64,
     /// `.sha256` download URL, if any
     pub(crate) sha_url: Option<String>,
-    /// `.minisig` download URL: the signature the download must have (`update_sig.rs`)
-    pub(crate) sig_url: String,
+    /// The SHA-256 the release publishes for this download (`sha256:<hex>`, GitHub's asset
+    /// `digest`). `None` when the release carries none, and then nothing is installed: an
+    /// unverifiable download is worse than no update.
+    pub(crate) digest: Option<String>,
     /// Release notes (Markdown) and web page
     pub(crate) notes: String,
     pub(crate) page: String,
@@ -169,7 +175,7 @@ pub(crate) const ARCH_SUFFIX: &str = if cfg!(target_arch = "aarch64") {
 /// Whether `name` is the release asset for `version` that ends in `suffix` (what follows
 /// `arke-<version>`: `.exe`, `-arm64-setup.exe`, `-linux-x86_64.tar.gz`, see [`asset_suffix`]).
 fn is_exe_for(name: &str, version: &str, suffix: &str) -> bool {
-    name.eq_ignore_ascii_case(&format!("arke-{version}{suffix}"))
+    name.eq_ignore_ascii_case(&format!("{ASSET_PREFIX}-{version}{suffix}"))
 }
 
 /// The end of a Linux release tarball's name; the program in it is [`TARBALL_PROGRAM`].
@@ -263,7 +269,7 @@ fn pick_for(json: &str, channel: Channel, current: &Version, suffix: &str) -> Op
                 .unwrap_or_default()
                 .trim_start_matches('v')
                 .to_string(),
-            sig_url: format!("{exe_url}.minisig"),
+            digest: exe["digest"].as_str().map(str::to_string),
             exe_url,
             exe_name,
             size: exe["size"].as_u64().unwrap_or(0),
@@ -297,30 +303,7 @@ pub(crate) fn check(channel: Channel) -> Result<Option<Release>, UpdateError> {
         }
         Err(err) => return Err(err.into()),
     };
-    Ok(found.map(|release| with_signed_notes(release, repo)))
-}
-
-/// Release asset name of the notes Arke shows about `version` (`cargo xtask publish` signs it).
-fn notes_asset(version: &str) -> String {
-    format!("arke-{version}-notes.md")
-}
-
-/// `release` with the notes from the signed notes file instead of the release's text, which
-/// nothing vouches for; without a valid signature, no notes (the release page is a click away).
-fn with_signed_notes(mut release: Release, repo: &str) -> Release {
-    let asset = notes_asset(&release.version);
-    let url = format!(
-        "https://github.com/{repo}/releases/download/v{}/{asset}",
-        release.version
-    );
-    release.notes = match signed_text(&url, &asset, &release.version) {
-        Ok(notes) => notes,
-        Err(err) => {
-            log::info!("update notes not shown: {err}");
-            String::new()
-        }
-    };
-    release
+    Ok(found)
 }
 
 /// The text at `url` (release asset `asset` of `version`), once its signature (`<url>.minisig`)
@@ -395,7 +378,7 @@ fn pick_from_feed_for(
             continue;
         }
         let number = tag.strip_prefix('v').unwrap_or(tag);
-        let exe_name = format!("arke-{number}{suffix}");
+        let exe_name = format!("{ASSET_PREFIX}-{number}{suffix}");
         let exe_url = format!("https://github.com/{repo}/releases/download/{tag}/{exe_name}");
         let content = entry
             .split_once("<content type=\"html\">")
@@ -409,7 +392,9 @@ fn pick_from_feed_for(
         let release = Release {
             version: number.to_owned(),
             sha_url: Some(format!("{exe_url}.sha256")),
-            sig_url: format!("{exe_url}.minisig"),
+            // The feed says nothing about the file's hash, and nothing is installed without
+            // one: a release found this way is listed and then refused.
+            digest: None,
             exe_url,
             exe_name,
             // Not in the feed: the download tells it.
@@ -490,8 +475,8 @@ fn asset_extension(name: &str) -> &'static str {
     }
 }
 
-/// Where `target` downloads to until it is complete: `arke-0.5.0.part` for `arke-0.5.0.exe`,
-/// `arke-0.5.0-linux-x86_64.part` for `arke-0.5.0-linux-x86_64.tar.gz`.
+/// Where `target` downloads to until it is complete: `FinishExplorer-0.5.0.part` for `FinishExplorer-0.5.0.exe`,
+/// `FinishExplorer-0.5.0-linux-x86_64.part` for `FinishExplorer-0.5.0-linux-x86_64.tar.gz`.
 fn part_path(target: &Path) -> PathBuf {
     let name = target
         .file_name()
@@ -528,10 +513,13 @@ pub(crate) fn download_to(
             let _ = std::fs::remove_file(path);
         }
     }
+    // Nothing goes in without the SHA-256 the release itself publishes for this asset (GitHub's
+    // `digest` field). A release that carries none is not installed: guessing is worse.
+    let expected = release.digest.clone().ok_or(UpdateError::BadHash)?;
     // Through the route first; a route that hands out something else (a mirror's error page
     // with status 200) gets one more try straight from GitHub.
     let mut direct = false;
-    let (bytes, signature) = loop {
+    let bytes = loop {
         {
             let mut file = std::fs::OpenOptions::new()
                 .create(true)
@@ -552,26 +540,19 @@ pub(crate) fn download_to(
                 })?;
             }
         }
-        // Nothing is installed without Arke's signature for this very file and version.
-        let signature = if direct {
-            signature_direct(&release.sig_url)?
-        } else {
-            signature_at(&release.sig_url)?
-        };
+        // Nothing is installed without the SHA-256 the release publishes for this very asset.
         let bytes = std::fs::read(&part)?;
-        match crate::update_sig::verify(&bytes, &signature, &release.exe_name, &release.version) {
-            Ok(()) => break (bytes, signature),
-            Err(err) => {
-                log::warn!("{}: {err}", release.exe_name);
-                let _ = std::fs::remove_file(&part);
-                match crate::update_route::last() {
-                    Some(crate::update_route::Used::Route(host)) if !direct => {
-                        crate::update_route::fell_back(&host, &err.to_string());
-                        direct = true;
-                    }
-                    _ => return Err(UpdateError::BadSignature),
-                }
+        if digest_matches(&bytes, &expected) {
+            break bytes;
+        }
+        log::warn!("{}: the download doesn't match its published SHA-256", release.exe_name);
+        let _ = std::fs::remove_file(&part);
+        match crate::update_route::last() {
+            Some(crate::update_route::Used::Route(host)) if !direct => {
+                crate::update_route::fell_back(&host, "the download doesn't match its SHA-256");
+                direct = true;
             }
+            _ => return Err(UpdateError::BadHash),
         }
     };
     if let Some(sha_url) = &release.sha_url {
@@ -587,22 +568,22 @@ pub(crate) fn download_to(
             return Err(UpdateError::BadHash);
         }
     }
-    // The signature stays with the file: it is checked again before the file goes in or runs
+    // The digest stays with the file: it is checked again before the file goes in or runs
     // ([`check_download`]), however long it waits here.
     let _ = std::fs::remove_file(&target);
-    std::fs::write(signature_path(&target), signature)?;
+    std::fs::write(signature_path(&target), &expected)?;
     std::fs::rename(&part, &target)?;
     Ok(target)
 }
 
-/// Where a download's signature is kept with it: `<file>.minisig`.
+/// Where a download's expected SHA-256 is kept with it: `<file>.sha256`, holding `sha256:<hex>`.
 pub(crate) fn signature_path(file: &Path) -> PathBuf {
     let mut name = file.as_os_str().to_owned();
-    name.push(".minisig");
+    name.push(".sha256");
     PathBuf::from(name)
 }
 
-/// Deletes a download and the signature kept with it.
+/// Deletes a download and the SHA-256 kept with it.
 pub(crate) fn remove_download(file: &Path) {
     let _ = std::fs::remove_file(file);
     let _ = std::fs::remove_file(signature_path(file));
@@ -619,12 +600,39 @@ pub(crate) struct Checked {
 /// version its name says. A file that doesn't pass is deleted. Reads the whole file: background
 /// thread.
 pub(crate) fn check_download(file: &Path) -> Result<Checked, UpdateError> {
-    check_download_with(file, &asset_suffix(), &crate::update_sig::verify)
+    check_download_with(file, &asset_suffix(), &digest_ok)
 }
 
-/// What [`crate::update_sig::verify`] does: whether a signature is for these bytes, asset and
-/// version.
-type Verify<'a> = &'a dyn Fn(&[u8], &str, &str, &str) -> Result<(), crate::update_sig::SigError>;
+/// The SHA-256 of a download did not match the one the release published for it.
+#[derive(Debug)]
+pub(crate) struct DigestError;
+
+impl std::fmt::Display for DigestError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the file doesn't match its published SHA-256")
+    }
+}
+
+/// Whether `bytes` hash to `expected`, written `sha256:<hex>` (GitHub's release asset `digest`).
+fn digest_matches(bytes: &[u8], expected: &str) -> bool {
+    let Some(hex) = expected.trim().strip_prefix("sha256:") else {
+        return false;
+    };
+    let actual = arke_core::format::hex(&Sha256::digest(bytes));
+    actual.eq_ignore_ascii_case(hex.trim())
+}
+
+/// [`Verify`] for a download kept with its SHA-256: the asset name and version say nothing more.
+fn digest_ok(bytes: &[u8], expected: &str, _name: &str, _version: &str) -> Result<(), DigestError> {
+    if digest_matches(bytes, expected) {
+        Ok(())
+    } else {
+        Err(DigestError)
+    }
+}
+
+/// What [`digest_ok`] does: whether a download's bytes match the SHA-256 kept beside it.
+type Verify<'a> = &'a dyn Fn(&[u8], &str, &str, &str) -> Result<(), DigestError>;
 
 /// [`check_download`] for downloads named with `suffix`, signatures checked by `verify`.
 fn check_download_with(file: &Path, suffix: &str, verify: Verify) -> Result<Checked, UpdateError> {
@@ -639,7 +647,7 @@ fn check_download_with(file: &Path, suffix: &str, verify: Verify) -> Result<Chec
         match verify(&bytes, &signature, name, version) {
             Ok(()) => Some(held),
             Err(err) => {
-                log::warn!("update: {name} kept for later isn't signed for it: {err}");
+                log::warn!("update: {name} kept for later doesn't match its SHA-256: {err}");
                 None
             }
         }
@@ -986,8 +994,11 @@ pub(crate) fn downloaded_version(name: &str, suffix: &str) -> Option<Version> {
 
 /// [`downloaded_version`] as written in the name (`0.4.0-rc.2`).
 pub(crate) fn downloaded_number<'a>(name: &'a str, suffix: &str) -> Option<&'a str> {
-    let version = name.strip_prefix("arke-")?.strip_suffix(suffix)?;
-    // `arke-0.4.0-setup.exe` is no single exe of a version `0.4.0-setup`.
+    let version = name
+        .strip_prefix(ASSET_PREFIX)?
+        .strip_prefix('-')?
+        .strip_suffix(suffix)?;
+    // `FinishExplorer-0.4.0-setup.exe` is no single exe of a version `0.4.0-setup`.
     if version.ends_with(SETUP_SUFFIX) || version.ends_with("-arm64") {
         return None;
     }
@@ -1968,7 +1979,7 @@ fn release_on_disk(version: String) -> Release {
         exe_name: String::new(),
         size: 0,
         sha_url: None,
-        sig_url: String::new(),
+        digest: None,
         notes: String::new(),
         page: String::new(),
     }
@@ -2091,14 +2102,14 @@ mod tests {
     fn picks_the_newest_release_the_channel_can_see() {
         let json = r#"[
           {"tag_name":"v0.3.0-nightly.20261112","draft":false,"body":"n","html_url":"p3",
-           "assets":[{"name":"arke-0.3.0-nightly.20261112.exe","browser_download_url":"u3","size":3},
-                     {"name":"arke-0.3.0-nightly.20261112.exe.sha256","browser_download_url":"s3"}]},
+           "assets":[{"name":"FinishExplorer-0.3.0-nightly.20261112.exe","browser_download_url":"u3","size":3},
+                     {"name":"FinishExplorer-0.3.0-nightly.20261112.exe.sha256","browser_download_url":"s3"}]},
           {"tag_name":"v0.2.0-rc.1","draft":false,"body":"r","html_url":"p2",
-           "assets":[{"name":"arke-0.2.0-rc.1.exe","browser_download_url":"u2","size":2}]},
+           "assets":[{"name":"FinishExplorer-0.2.0-rc.1.exe","browser_download_url":"u2","size":2}]},
           {"tag_name":"v0.2.0","draft":true,"body":"","html_url":"",
-           "assets":[{"name":"arke-0.2.0.exe","browser_download_url":"x","size":1}]},
+           "assets":[{"name":"FinishExplorer-0.2.0.exe","browser_download_url":"x","size":1}]},
           {"tag_name":"v0.1.5","draft":false,"body":"s","html_url":"p1",
-           "assets":[{"name":"arke-0.1.5.exe","browser_download_url":"u1","size":1}]}
+           "assets":[{"name":"FinishExplorer-0.1.5.exe","browser_download_url":"u1","size":1}]}
         ]"#;
         // The x64 exe's assets, whatever system the test runs on.
         let pick =
@@ -2150,14 +2161,14 @@ mod tests {
 
         let stable = pick_from_feed_for(&feed, "o/r", Channel::Stable, &current, ".exe").unwrap();
         assert_eq!(stable.version, "0.6.1");
-        assert_eq!(stable.exe_name, "arke-0.6.1.exe");
+        assert_eq!(stable.exe_name, "FinishExplorer-0.6.1.exe");
         assert_eq!(
             stable.exe_url,
-            "https://github.com/o/r/releases/download/v0.6.1/arke-0.6.1.exe"
+            "https://github.com/o/r/releases/download/v0.6.1/FinishExplorer-0.6.1.exe"
         );
         assert_eq!(
             stable.sha_url.as_deref(),
-            Some("https://github.com/o/r/releases/download/v0.6.1/arke-0.6.1.exe.sha256")
+            Some("https://github.com/o/r/releases/download/v0.6.1/FinishExplorer-0.6.1.exe.sha256")
         );
         assert_eq!(stable.page, "https://github.com/o/r/releases/tag/v0.6.1");
         assert_eq!(
@@ -2170,7 +2181,7 @@ mod tests {
         assert_eq!(rc.version, "0.6.2-rc.1");
         assert_eq!(
             rc.exe_url,
-            "https://github.com/o/r/releases/download/v0.6.2-rc.1/arke-0.6.2-rc.1-arm64-setup.exe"
+            "https://github.com/o/r/releases/download/v0.6.2-rc.1/FinishExplorer-0.6.2-rc.1-arm64-setup.exe"
         );
         // A tarball only where the page's download table links it: 0.6.1 shipped for Windows
         // alone, 0.6.2-rc.1 for Linux too.
@@ -2180,19 +2191,17 @@ mod tests {
             entry(
                 "v0.6.2-rc.1",
                 "&lt;a href=&quot;https://github.com/o/r/releases/download/v0.6.2-rc.1/\
-                 arke-0.6.2-rc.1-linux-x86_64.tar.gz&quot;&gt;tar.gz&lt;/a&gt;"
+                 FinishExplorer-0.6.2-rc.1-linux-x86_64.tar.gz&quot;&gt;tar.gz&lt;/a&gt;"
             ),
             entry("v0.6.1", notes),
         );
         assert!(pick_from_feed_for(&feed, "o/r", Channel::Stable, &current, linux).is_none());
         let tarball = pick_from_feed_for(&feed, "o/r", Channel::Rc, &current, linux).unwrap();
         assert_eq!(
-            (tarball.exe_name.as_str(), tarball.sig_url.as_str()),
-            (
-                "arke-0.6.2-rc.1-linux-x86_64.tar.gz",
-                "https://github.com/o/r/releases/download/v0.6.2-rc.1/arke-0.6.2-rc.1-linux-x86_64.tar.gz.minisig"
-            )
+            tarball.exe_name.as_str(),
+            "FinishExplorer-0.6.2-rc.1-linux-x86_64.tar.gz"
         );
+        assert!(tarball.digest.is_none(), "the feed carries no digest");
         assert!(pick_from_feed_for(&feed, "o/r", Channel::Stable, &v("0.6.1"), ".exe").is_none());
         assert!(pick_from_feed_for("<html>", "o/r", Channel::Stable, &current, ".exe").is_none());
     }
@@ -2205,7 +2214,7 @@ mod tests {
             exe_name: String::new(),
             size: 0,
             sha_url: None,
-            sig_url: String::new(),
+            digest: None,
             notes: String::new(),
             page: String::new(),
         };
@@ -2302,7 +2311,7 @@ mod tests {
     fn live_download_through_a_proxy() {
         let proxy = std::env::var("ARKE_TEST_PROXY").expect("ARKE_TEST_PROXY=host:port");
         crate::update_route::set(&proxy);
-        let url = "https://github.com/Koimsurai/Arke/releases/download/v0.8.1/arke-0.8.1-setup.exe";
+        let url = "https://github.com/Koimsurai/Arke/releases/download/v0.8.1/FinishExplorer-0.8.1-setup.exe";
         let tmp_dir = tempfile::tempdir().unwrap();
         let path = tmp_dir.path().join("arke-live-route.exe");
         let mut file = std::fs::OpenOptions::new()
@@ -2341,12 +2350,12 @@ mod tests {
     fn picks_the_exe_for_this_architecture() {
         let json = r#"[
           {"tag_name":"v0.3.0","draft":false,"body":"","html_url":"p",
-           "assets":[{"name":"arke-0.3.0-arm64.exe","browser_download_url":"a","size":2},
-                     {"name":"arke-0.3.0-arm64.exe.sha256","browser_download_url":"as"},
-                     {"name":"arke-0.3.0.exe","browser_download_url":"x","size":1},
-                     {"name":"arke-0.3.0.exe.sha256","browser_download_url":"xs"}]},
+           "assets":[{"name":"FinishExplorer-0.3.0-arm64.exe","browser_download_url":"a","size":2},
+                     {"name":"FinishExplorer-0.3.0-arm64.exe.sha256","browser_download_url":"as"},
+                     {"name":"FinishExplorer-0.3.0.exe","browser_download_url":"x","size":1},
+                     {"name":"FinishExplorer-0.3.0.exe.sha256","browser_download_url":"xs"}]},
           {"tag_name":"v0.2.0","draft":false,"body":"","html_url":"p",
-           "assets":[{"name":"arke-0.2.0.exe","browser_download_url":"old","size":1}]}
+           "assets":[{"name":"FinishExplorer-0.2.0.exe","browser_download_url":"old","size":1}]}
         ]"#;
         let current = v("0.1.0");
         let x64 = pick_for(json, Channel::Stable, &current, ".exe").unwrap();
@@ -2363,7 +2372,7 @@ mod tests {
         assert!(pick_for(json, Channel::Stable, &v("0.3.0"), "-arm64.exe").is_none());
         assert_eq!(
             pick_for(
-                &json.replace("arke-0.3.0-arm64", "gone"),
+                &json.replace("FinishExplorer-0.3.0-arm64", "gone"),
                 Channel::Stable,
                 &current,
                 "-arm64.exe"
@@ -2377,12 +2386,12 @@ mod tests {
     fn an_installed_copy_updates_through_the_installer() {
         let json = r#"[
           {"tag_name":"v0.4.0","draft":false,"body":"","html_url":"p",
-           "assets":[{"name":"arke-0.4.0.exe","browser_download_url":"x","size":1},
-                     {"name":"arke-0.4.0-setup.exe","browser_download_url":"s","size":3},
-                     {"name":"arke-0.4.0-setup.exe.sha256","browser_download_url":"ss"},
-                     {"name":"arke-0.4.0-arm64-setup.exe","browser_download_url":"as","size":4}]},
+           "assets":[{"name":"FinishExplorer-0.4.0.exe","browser_download_url":"x","size":1},
+                     {"name":"FinishExplorer-0.4.0-setup.exe","browser_download_url":"s","size":3},
+                     {"name":"FinishExplorer-0.4.0-setup.exe.sha256","browser_download_url":"ss"},
+                     {"name":"FinishExplorer-0.4.0-arm64-setup.exe","browser_download_url":"as","size":4}]},
           {"tag_name":"v0.3.0","draft":false,"body":"","html_url":"p",
-           "assets":[{"name":"arke-0.3.0.exe","browser_download_url":"old","size":1}]}
+           "assets":[{"name":"FinishExplorer-0.3.0.exe","browser_download_url":"old","size":1}]}
         ]"#;
         let current = v("0.2.0");
         let setup = pick_for(json, Channel::Stable, &current, "-setup.exe").unwrap();
@@ -2392,15 +2401,15 @@ mod tests {
                 setup.sha_url.as_deref(),
                 setup.exe_name.as_str()
             ),
-            ("s", Some("ss"), "arke-0.4.0-setup.exe")
+            ("s", Some("ss"), "FinishExplorer-0.4.0-setup.exe")
         );
         let arm = pick_for(json, Channel::Stable, &current, "-arm64-setup.exe").unwrap();
         assert_eq!(arm.exe_url, "as");
         // Releases from before the installer have none: an installed copy waits for one.
         assert!(pick_for(json, Channel::Stable, &v("0.4.0"), "-setup.exe").is_none());
-        assert!(is_setup(Path::new(r"C:\u\arke-0.4.0-setup.exe")));
-        assert!(is_setup(Path::new(r"C:\u\arke-0.4.0-arm64-setup.exe")));
-        assert!(!is_setup(Path::new(r"C:\u\arke-0.4.0.exe")));
+        assert!(is_setup(Path::new(r"C:\u\FinishExplorer-0.4.0-setup.exe")));
+        assert!(is_setup(Path::new(r"C:\u\FinishExplorer-0.4.0-arm64-setup.exe")));
+        assert!(!is_setup(Path::new(r"C:\u\FinishExplorer-0.4.0.exe")));
     }
 
     #[test]
@@ -2423,28 +2432,28 @@ mod tests {
     #[test]
     fn reads_the_version_of_a_finished_download() {
         let at = |name: &str, suffix: &str| downloaded_version(name, suffix).map(|v| v.core);
-        assert_eq!(at("arke-0.4.0.exe", ".exe"), Some((0, 4, 0)));
+        assert_eq!(at("FinishExplorer-0.4.0.exe", ".exe"), Some((0, 4, 0)));
         assert_eq!(
-            at("arke-0.4.0-rc.2-arm64-setup.exe", "-arm64-setup.exe"),
+            at("FinishExplorer-0.4.0-rc.2-arm64-setup.exe", "-arm64-setup.exe"),
             Some((0, 4, 0))
         );
         assert_eq!(
-            downloaded_version("arke-0.4.0-rc.2.exe", ".exe").map(|v| v.channel()),
+            downloaded_version("FinishExplorer-0.4.0-rc.2.exe", ".exe").map(|v| v.channel()),
             Some(Channel::Rc)
         );
         let linux = "-linux-x86_64.tar.gz";
         assert_eq!(
-            at("arke-0.4.0-rc.2-linux-x86_64.tar.gz", linux),
+            at("FinishExplorer-0.4.0-rc.2-linux-x86_64.tar.gz", linux),
             Some((0, 4, 0))
         );
         // Another copy's kind of download isn't this one's.
-        assert_eq!(at("arke-0.4.0-setup.exe", ".exe"), None);
-        assert_eq!(at("arke-0.4.0-arm64.exe", ".exe"), None);
-        assert_eq!(at("arke-0.4.0.exe", "-setup.exe"), None);
-        assert_eq!(at("arke-0.4.0.part", ".exe"), None);
+        assert_eq!(at("FinishExplorer-0.4.0-setup.exe", ".exe"), None);
+        assert_eq!(at("FinishExplorer-0.4.0-arm64.exe", ".exe"), None);
+        assert_eq!(at("FinishExplorer-0.4.0.exe", "-setup.exe"), None);
+        assert_eq!(at("FinishExplorer-0.4.0.part", ".exe"), None);
         assert_eq!(at("notes.txt", ".exe"), None);
-        assert_eq!(at("arke-0.4.0-linux-aarch64.tar.gz", linux), None);
-        assert_eq!(at("arke-0.4.0-linux-x86_64.tar.gz", ".exe"), None);
+        assert_eq!(at("FinishExplorer-0.4.0-linux-aarch64.tar.gz", linux), None);
+        assert_eq!(at("FinishExplorer-0.4.0-linux-x86_64.tar.gz", ".exe"), None);
     }
 
     /// Each system updates from its own kind of file: Linux from the tarball for its processor.
@@ -2455,7 +2464,7 @@ mod tests {
             // As a whole name: the x64 exe's suffix is `.exe` alone, which Path reads as a hidden
             // name without an extension.
             assert_eq!(
-                Path::new(&format!("arke-0.14.0{suffix}")).extension(),
+                Path::new(&format!("FinishExplorer-0.14.0{suffix}")).extension(),
                 Some("exe".as_ref()),
                 "{suffix}"
             );
@@ -2471,25 +2480,21 @@ mod tests {
         }
         let json = r#"[
           {"tag_name":"v0.14.0","draft":false,"body":"","html_url":"p",
-           "assets":[{"name":"arke-0.14.0.exe","browser_download_url":"x","size":1},
-                     {"name":"arke-0.14.0-linux-aarch64.tar.gz","browser_download_url":"a","size":2},
-                     {"name":"arke-0.14.0-linux-x86_64.tar.gz","browser_download_url":"t","size":3},
-                     {"name":"arke-0.14.0-linux-x86_64.tar.gz.sha256","browser_download_url":"ts"},
-                     {"name":"arke-0.14.0-linux-x86_64.deb","browser_download_url":"d","size":4}]}
+           "assets":[{"name":"FinishExplorer-0.14.0.exe","browser_download_url":"x","size":1},
+                     {"name":"FinishExplorer-0.14.0-linux-aarch64.tar.gz","browser_download_url":"a","size":2},
+                     {"name":"FinishExplorer-0.14.0-linux-x86_64.tar.gz","browser_download_url":"t","size":3},
+                     {"name":"FinishExplorer-0.14.0-linux-x86_64.tar.gz.sha256","browser_download_url":"ts"},
+                     {"name":"FinishExplorer-0.14.0-linux-x86_64.deb","browser_download_url":"d","size":4}]}
         ]"#;
         let tarball =
             pick_for(json, Channel::Stable, &v("0.13.0"), "-linux-x86_64.tar.gz").unwrap();
         assert_eq!(
-            (
-                tarball.exe_url.as_str(),
-                tarball.sha_url.as_deref(),
-                tarball.sig_url.as_str()
-            ),
-            ("t", Some("ts"), "t.minisig")
+            (tarball.exe_url.as_str(), tarball.sha_url.as_deref()),
+            ("t", Some("ts"))
         );
         // A release from before the Linux tarballs has nothing for a Linux copy.
         let windows_only = r#"[{"tag_name":"v0.14.0","draft":false,"body":"","html_url":"p",
-           "assets":[{"name":"arke-0.14.0.exe","browser_download_url":"x","size":1}]}]"#;
+           "assets":[{"name":"FinishExplorer-0.14.0.exe","browser_download_url":"x","size":1}]}]"#;
         assert!(
             pick_for(
                 windows_only,
@@ -2499,9 +2504,9 @@ mod tests {
             )
             .is_none()
         );
-        assert!(is_tarball(Path::new("/u/arke-0.14.0-linux-x86_64.tar.gz")));
-        assert!(!is_tarball(Path::new(r"C:\u\arke-0.14.0.exe")));
-        assert!(!is_setup(Path::new("/u/arke-0.14.0-linux-x86_64.tar.gz")));
+        assert!(is_tarball(Path::new("/u/FinishExplorer-0.14.0-linux-x86_64.tar.gz")));
+        assert!(!is_tarball(Path::new(r"C:\u\FinishExplorer-0.14.0.exe")));
+        assert!(!is_setup(Path::new("/u/FinishExplorer-0.14.0-linux-x86_64.tar.gz")));
     }
 
     /// A Linux copy that a distribution package put in place leaves updates to the package
@@ -2542,7 +2547,7 @@ mod tests {
         // In the Nix store: read-only, so Nix's even with no file saying so.
         assert_eq!(
             packaged_by(
-                Path::new("/nix/store/0abc-arke-0.13.0/bin/arke"),
+                Path::new("/nix/store/0abc-FinishExplorer-0.13.0/bin/arke"),
                 None,
                 false
             ),
@@ -2635,7 +2640,7 @@ mod tests {
     fn swaps_in_the_program_of_a_release_tarball() {
         let tmp_dir = tempfile::tempdir().unwrap();
         let dir = tmp_dir.path().to_path_buf();
-        let tarball = dir.join("arke-0.14.0-linux-x86_64.tar.gz");
+        let tarball = dir.join("FinishExplorer-0.14.0-linux-x86_64.tar.gz");
         {
             let file = std::fs::File::create(&tarball).unwrap();
             let gz = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
@@ -2673,7 +2678,7 @@ mod tests {
             }
         }
         // A tarball without the program changes nothing.
-        let empty = dir.join("arke-0.15.0-linux-x86_64.tar.gz");
+        let empty = dir.join("FinishExplorer-0.15.0-linux-x86_64.tar.gz");
         {
             let file = std::fs::File::create(&empty).unwrap();
             let gz = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
@@ -2695,12 +2700,12 @@ mod tests {
     fn a_download_continues_from_a_part_file_named_after_it() {
         let dir = Path::new("/u");
         assert_eq!(
-            part_path(&dir.join("arke-0.5.0.exe")),
-            dir.join("arke-0.5.0.part")
+            part_path(&dir.join("FinishExplorer-0.5.0.exe")),
+            dir.join("FinishExplorer-0.5.0.part")
         );
         assert_eq!(
-            part_path(&dir.join("arke-0.5.0-linux-x86_64.tar.gz")),
-            dir.join("arke-0.5.0-linux-x86_64.part")
+            part_path(&dir.join("FinishExplorer-0.5.0-linux-x86_64.tar.gz")),
+            dir.join("FinishExplorer-0.5.0-linux-x86_64.part")
         );
     }
 
@@ -2711,24 +2716,24 @@ mod tests {
         let tmp_dir = tempfile::tempdir().unwrap();
         let dir = tmp_dir.path().to_path_buf();
         for name in [
-            "arke-0.3.0.exe",
-            "arke-0.4.0.exe",
-            "arke-0.5.0.exe",
-            "arke-0.6.0.exe",
-            "arke-0.6.0.exe.minisig",
-            "arke-0.5.0.exe.minisig",
-            "arke-0.7.0.part",
-            "arke-0.2.0.part",
-            "arke-0.6.0-setup.exe",
+            "FinishExplorer-0.3.0.exe",
+            "FinishExplorer-0.4.0.exe",
+            "FinishExplorer-0.5.0.exe",
+            "FinishExplorer-0.6.0.exe",
+            "FinishExplorer-0.6.0.exe.minisig",
+            "FinishExplorer-0.5.0.exe.minisig",
+            "FinishExplorer-0.7.0.part",
+            "FinishExplorer-0.2.0.part",
+            "FinishExplorer-0.6.0-setup.exe",
             // The installer failed on these (a mark is only for a version still to come).
-            "arke-0.6.0.exe.failed",
-            "arke-0.3.0.exe.failed",
+            "FinishExplorer-0.6.0.exe.failed",
+            "FinishExplorer-0.3.0.exe.failed",
         ] {
             std::fs::write(dir.join(name), b"x").unwrap();
         }
         assert_eq!(failed_setups(&dir, &v("0.4.0"), ".exe"), ["0.6.0"]);
         let kept = keep_pending(&dir, &v("0.4.0"), ".exe");
-        assert_eq!(kept, Some(dir.join("arke-0.6.0.exe")));
+        assert_eq!(kept, Some(dir.join("FinishExplorer-0.6.0.exe")));
         let mut left: Vec<String> = std::fs::read_dir(&dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
@@ -2737,10 +2742,10 @@ mod tests {
         assert_eq!(
             left,
             [
-                "arke-0.6.0.exe",
-                "arke-0.6.0.exe.failed",
-                "arke-0.6.0.exe.minisig",
-                "arke-0.7.0.part"
+                "FinishExplorer-0.6.0.exe",
+                "FinishExplorer-0.6.0.exe.failed",
+                "FinishExplorer-0.6.0.exe.minisig",
+                "FinishExplorer-0.7.0.part"
             ]
         );
         assert_eq!(keep_pending(&dir, &v("0.7.0"), ".exe"), None, "all went in");
@@ -2748,17 +2753,17 @@ mod tests {
         // The same for Linux's tarballs.
         let linux = "-linux-x86_64.tar.gz";
         for name in [
-            "arke-0.5.0-linux-x86_64.tar.gz",
-            "arke-0.5.0-linux-x86_64.tar.gz.minisig",
-            "arke-0.3.0-linux-x86_64.tar.gz.minisig",
-            "arke-0.6.0-linux-x86_64.part",
-            "arke-0.3.0-linux-x86_64.part",
+            "FinishExplorer-0.5.0-linux-x86_64.tar.gz",
+            "FinishExplorer-0.5.0-linux-x86_64.tar.gz.minisig",
+            "FinishExplorer-0.3.0-linux-x86_64.tar.gz.minisig",
+            "FinishExplorer-0.6.0-linux-x86_64.part",
+            "FinishExplorer-0.3.0-linux-x86_64.part",
         ] {
             std::fs::write(dir.join(name), b"x").unwrap();
         }
         assert_eq!(
             keep_pending(&dir, &v("0.4.0"), linux),
-            Some(dir.join("arke-0.5.0-linux-x86_64.tar.gz"))
+            Some(dir.join("FinishExplorer-0.5.0-linux-x86_64.tar.gz"))
         );
         let mut left: Vec<String> = std::fs::read_dir(&dir)
             .unwrap()
@@ -2768,9 +2773,9 @@ mod tests {
         assert_eq!(
             left,
             [
-                "arke-0.5.0-linux-x86_64.tar.gz",
-                "arke-0.5.0-linux-x86_64.tar.gz.minisig",
-                "arke-0.6.0-linux-x86_64.part"
+                "FinishExplorer-0.5.0-linux-x86_64.tar.gz",
+                "FinishExplorer-0.5.0-linux-x86_64.tar.gz.minisig",
+                "FinishExplorer-0.6.0-linux-x86_64.part"
             ]
         );
     }
@@ -2781,7 +2786,7 @@ mod tests {
         let tmp_dir = tempfile::tempdir().unwrap();
         let dir = tmp_dir.path().to_path_buf();
         let exe = dir.join("arke.exe");
-        let new = dir.join("arke-0.5.0.exe");
+        let new = dir.join("FinishExplorer-0.5.0.exe");
         std::fs::write(&exe, b"old").unwrap();
         std::fs::write(&new, b"new").unwrap();
         swap_in(&new, &exe).unwrap();
@@ -2832,14 +2837,14 @@ mod tests {
     }
 
     /// A folder with the program `arke.exe` holding `program` (none for `None`), what is set aside
-    /// as `arke.exe.old` (none for `None`), and the download `arke-0.6.0.exe`.
+    /// as `arke.exe.old` (none for `None`), and the download `FinishExplorer-0.6.0.exe`.
     fn update_folder(
         program: Option<&[u8]>,
         set_aside: Option<&[u8]>,
     ) -> (tempfile::TempDir, PathBuf, PathBuf) {
         let tmp_dir = tempfile::tempdir().unwrap();
         let exe = tmp_dir.path().join("arke.exe");
-        let new = tmp_dir.path().join("arke-0.6.0.exe");
+        let new = tmp_dir.path().join("FinishExplorer-0.6.0.exe");
         if let Some(program) = program {
             std::fs::write(&exe, program).unwrap();
         }
@@ -2939,7 +2944,7 @@ mod tests {
         let tmp_dir = tempfile::tempdir().unwrap();
         let dir = tmp_dir.path().to_path_buf();
         let exe = dir.join("arke.exe");
-        let new = dir.join("arke-0.6.0.exe");
+        let new = dir.join("FinishExplorer-0.6.0.exe");
         std::fs::write(&exe, b"0.5.0").unwrap();
         std::fs::write(&new, b"0.6.0").unwrap();
         // A program that runs for a while on its own, as arke.exe.old.
@@ -2969,31 +2974,23 @@ mod tests {
     }
 
     /// A download kept for later goes in or runs only while it is still what was downloaded:
-    /// signed for the version its name says, with the signature kept beside it. While it goes in
-    /// it can't be changed, moved or deleted. Anything else is deleted, signature and all.
+    /// matching the SHA-256 kept beside it. While it goes in it can't be changed, moved or
+    /// deleted. Anything else is deleted, hash and all.
     #[test]
     fn a_download_is_checked_again_before_it_goes_in() {
-        let key = crate::update_sig::tests::TestKey::new();
-        let public = key.public();
-        let verify = |data: &[u8], sig: &str, asset: &str, version: &str| {
-            crate::update_sig::verify_with(&[&public], data, sig, asset, version)
-        };
         let tmp_dir = tempfile::tempdir().unwrap();
         let dir = tmp_dir.path();
-        let signed = |name: &str, data: &[u8], signed_as: (&str, &str)| {
+        let kept = |name: &str, data: &[u8], published: &[u8]| {
             let file = dir.join(name);
             std::fs::write(&file, data).unwrap();
-            std::fs::write(
-                signature_path(&file),
-                key.sign(data, signed_as.0, signed_as.1),
-            )
-            .unwrap();
+            let hex = arke_core::format::hex(&Sha256::digest(published));
+            std::fs::write(signature_path(&file), format!("sha256:{hex}")).unwrap();
             file
         };
         let gone = |file: &Path| !file.exists() && !signature_path(file).exists();
 
-        let good = signed("arke-0.9.0.exe", b"new arke", ("arke-0.9.0.exe", "0.9.0"));
-        let held = check_download_with(&good, ".exe", &verify).unwrap();
+        let good = kept("FinishExplorer-0.9.0.exe", b"new arke", b"new arke");
+        let held = check_download_with(&good, ".exe", &digest_ok).unwrap();
         #[cfg(windows)]
         {
             assert!(std::fs::OpenOptions::new().write(true).open(&good).is_err());
@@ -3003,42 +3000,28 @@ mod tests {
         // Others may still read it, as Windows does to run it.
         assert_eq!(std::fs::read(&good).unwrap(), b"new arke");
         drop(held);
-        let setup = signed(
-            "arke-0.9.0-setup.exe",
+        let setup = kept(
+            "FinishExplorer-0.9.0-setup.exe",
             b"installer",
-            ("arke-0.9.0-setup.exe", "0.9.0"),
+            b"installer",
         );
-        assert!(check_download_with(&setup, "-setup.exe", &verify).is_ok());
-        let tarball = signed(
-            "arke-0.9.0-linux-x86_64.tar.gz",
-            b"tarball",
-            ("arke-0.9.0-linux-x86_64.tar.gz", "0.9.0"),
-        );
-        assert!(check_download_with(&tarball, "-linux-x86_64.tar.gz", &verify).is_ok());
+        assert!(check_download_with(&setup, "-setup.exe", &digest_ok).is_ok());
 
-        // Without its signature.
-        let bare = dir.join("arke-1.0.0.exe");
+        // Without the SHA-256 kept beside it.
+        let bare = dir.join("FinishExplorer-1.0.0.exe");
         std::fs::write(&bare, b"x").unwrap();
         assert!(matches!(
-            check_download_with(&bare, ".exe", &verify),
+            check_download_with(&bare, ".exe", &digest_ok),
             Err(UpdateError::BadSignature)
         ));
         assert!(gone(&bare));
         // Changed after it was downloaded.
         std::fs::write(&good, b"other").unwrap();
-        assert!(check_download_with(&good, ".exe", &verify).is_err());
+        assert!(check_download_with(&good, ".exe", &digest_ok).is_err());
         assert!(gone(&good));
-        // Signed, but for another version than its name says.
-        let renamed = signed("arke-2.0.0.exe", b"new arke", ("arke-0.9.0.exe", "0.9.0"));
-        assert!(check_download_with(&renamed, ".exe", &verify).is_err());
-        assert!(gone(&renamed));
         // Not a download of this copy's kind.
-        let other = signed(
-            "arke-0.9.0-arm64.exe",
-            b"arm",
-            ("arke-0.9.0-arm64.exe", "0.9.0"),
-        );
-        assert!(check_download_with(&other, ".exe", &verify).is_err());
+        let other = kept("FinishExplorer-0.9.0-arm64.exe", b"arm", b"arm");
+        assert!(check_download_with(&other, ".exe", &digest_ok).is_err());
     }
 
     #[test]

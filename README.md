@@ -19,7 +19,10 @@ Every release: https://github.com/ahmedgared/finish-explorer/releases
 
 Windows 10/11 x64. Keep the three programs in the same folder: `FinishExplorer.exe`, `arke-indexd.exe` and `arke-video-host.exe` (the app starts the other two from its own folder). Settings live in `%APPDATA%\Finish Explorer`, apart from an installed Arke.
 
-There is no telemetry, and the self-updater is disabled at the source: this build never contacts the upstream project and cannot replace itself. Updates are manual: download a newer release.
+There is no telemetry. The app updates itself from this repository only: Settings › About checks
+`ahmedgared/finish-explorer` for a newer release, downloads its installer, and installs it only
+after the download matches the SHA-256 the release publishes. It never contacts the upstream
+project. You can also update by hand: download a newer release.
 
 ## Arabic file names
 
