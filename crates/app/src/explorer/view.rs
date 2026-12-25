@@ -350,10 +350,14 @@ impl Render for Explorer {
                     .bg(theme::paper())
                     .shadow(theme::elev_2())
                     .children(backdrop_layer(cx))
+                    // Pharaoh's papyrus frieze and corner marks, under the rows
+                    // (`workspace/ornament.rs`); nothing at all for the other themes.
+                    .children(crate::workspace::ornament::paper_texture())
                     // Split view: the active side's paper is faintly tinted too, under its rows,
                     // beside its accent edge (D779).
                     .children((self.pane.split && self.pane.active).then(active_tint))
                     .child(self.render_pane_bar(window, cx))
+                    .children(crate::workspace::ornament::rule())
                     .child(
                         div()
                             .flex()

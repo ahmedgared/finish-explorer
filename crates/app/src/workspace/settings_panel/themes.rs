@@ -104,9 +104,19 @@ fn card(
                 .gap(theme::s_2())
                 .child(
                     div()
-                        .text_size(theme::fs_12())
-                        .when(selected, |d| d.font_weight(theme::FW_STRONG))
-                        .child(name),
+                        .flex()
+                        .items_center()
+                        .gap(theme::s_4())
+                        .child(
+                            div()
+                                .text_size(theme::fs_12())
+                                .when(selected, |d| d.font_weight(theme::FW_STRONG))
+                                .child(name),
+                        )
+                        // Pharaoh carries its own glyph beside its name.
+                        .when(preset == Preset::Pharaoh, |d| {
+                            d.child(crate::workspace::ornament::ankh(13.))
+                        }),
                 )
                 .child(
                     div()
