@@ -6,7 +6,7 @@
 ; the bottom. Inno Setup 6.7's own dark style does the window, the buttons and the title bar;
 ; nothing else is needed (no plugins, no native dependencies).
 #define AppName "Finish Explorer"
-#define AppVersion "0.16.5"
+#define AppVersion "0.16.6"
 #define AppExe "FinishExplorer.exe"
 
 [Setup]

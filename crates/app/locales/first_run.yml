@@ -563,6 +563,42 @@ update.failed:
   uk: Не вдалося оновити
   sk: Aktualizácia sa nepodarila
   cs: Aktualizace se nezdařila
+update.browser:
+  en: "Download from the browser"
+  zh-TW: "Download from the browser"
+  zh-CN: "Download from the browser"
+  de: "Download from the browser"
+  es: "Download from the browser"
+  pt-BR: "Download from the browser"
+  ja: "Download from the browser"
+  ru: "Download from the browser"
+  fr: "Download from the browser"
+  ko: "Download from the browser"
+  th: "Download from the browser"
+  vi: "Download from the browser"
+  it: "Download from the browser"
+  pl: "Download from the browser"
+  uk: "Download from the browser"
+  sk: "Download from the browser"
+  cs: "Download from the browser"
+update.download_failed:
+  en: "The last try failed: %{why}. Trying again in the background."
+  zh-TW: "The last try failed: %{why}. Trying again in the background."
+  zh-CN: "The last try failed: %{why}. Trying again in the background."
+  de: "The last try failed: %{why}. Trying again in the background."
+  es: "The last try failed: %{why}. Trying again in the background."
+  pt-BR: "The last try failed: %{why}. Trying again in the background."
+  ja: "The last try failed: %{why}. Trying again in the background."
+  ru: "The last try failed: %{why}. Trying again in the background."
+  fr: "The last try failed: %{why}. Trying again in the background."
+  ko: "The last try failed: %{why}. Trying again in the background."
+  th: "The last try failed: %{why}. Trying again in the background."
+  vi: "The last try failed: %{why}. Trying again in the background."
+  it: "The last try failed: %{why}. Trying again in the background."
+  pl: "The last try failed: %{why}. Trying again in the background."
+  uk: "The last try failed: %{why}. Trying again in the background."
+  sk: "The last try failed: %{why}. Trying again in the background."
+  cs: "The last try failed: %{why}. Trying again in the background."
 update.rolled_back:
   en: "the new version couldn't start (antivirus software may have blocked it), so Finish Explorer stays on this version. Allow arke.exe in your antivirus and update again. (%{error})"
   zh-TW: 新版本無法啟動（可能被防毒軟體擋下），Finish Explorer 維持在目前版本。請在防毒軟體中允許 arke.exe 後再更新一次。（%{error}）

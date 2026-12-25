@@ -313,9 +313,40 @@ pub(crate) fn check(channel: Channel) -> Result<Option<Release>, UpdateError> {
             let feed = routed_text(&format!("https://github.com/{repo}/releases.atom"), &[])?;
             pick_from_feed(&feed, repo, channel, &current)
         }
-        Err(err) => return Err(err.into()),
+        // Anything else: no network, a blocked or intercepted api.github.com, a proxy's page.
+        // The releases feed lives on github.com, which some networks serve where the API is
+        // blocked, so it is tried before the check is called failed.
+        Err(err) => {
+            log::info!("update check: {err}; reading the releases feed instead");
+            match routed_text(&format!("https://github.com/{repo}/releases.atom"), &[]) {
+                Ok(feed) => pick_from_feed(&feed, repo, channel, &current),
+                Err(_) => return Err(err.into()),
+            }
+        }
     };
     Ok(found)
+}
+
+/// The last download that failed, with the release it was for. The card shows why under its
+/// progress line and offers the release page, rather than sitting at "downloading" through a
+/// retry it never explains.
+static DOWNLOAD_PROBLEM: parking_lot::Mutex<Option<(Release, String)>> =
+    parking_lot::Mutex::new(None);
+
+/// Records why a download of `release` failed, for Settings › About.
+pub(crate) fn note_download_problem(release: &Release, why: &str) {
+    log::warn!("update: the download of {} failed: {why}", release.version);
+    *DOWNLOAD_PROBLEM.lock() = Some((release.clone(), why.to_owned()));
+}
+
+/// Forgets the last failed download: one is making progress, or finished.
+pub(crate) fn clear_download_problem() {
+    *DOWNLOAD_PROBLEM.lock() = None;
+}
+
+/// Why the last download failed, and the release it was for.
+pub(crate) fn download_problem() -> Option<(Release, String)> {
+    DOWNLOAD_PROBLEM.lock().clone()
 }
 
 /// The text at `url` (release asset `asset` of `version`), once its signature (`<url>.minisig`)
@@ -1467,6 +1498,7 @@ pub(crate) fn checked(
 pub(crate) fn start_download(release: Release, cx: &mut App) {
     // Chosen by hand: a background download or its next try stops.
     crate::update_quiet::stop(cx);
+    clear_download_problem();
     UpdateState::set(
         cx,
         UpdateState::Downloading(release.clone(), 0, release.size),

@@ -366,6 +366,7 @@ fn on_report(release: &Release, stop: &Arc<AtomicBool>, report: Report, cx: &mut
     match report {
         Report::Progress(got, total) => {
             q.metered = false;
+            update::clear_download_problem();
             UpdateState::set(cx, UpdateState::Downloading(release.clone(), got, total));
             false
         }
@@ -389,6 +390,7 @@ fn on_report(release: &Release, stop: &Arc<AtomicBool>, report: Report, cx: &mut
             q.wanted = None;
             q.tries = 0;
             q.metered = false;
+            update::clear_download_problem();
             let old = q.ready.replace((release.clone(), file.clone()));
             if let Some((_, old)) = old
                 && old != file
@@ -409,6 +411,9 @@ fn on_report(release: &Release, stop: &Arc<AtomicBool>, report: Report, cx: &mut
                 "update: downloading {} failed (try {tries} of {TRIES}): {err}",
                 release.version
             );
+            // The card says why from now on: a background retry that fails silently looks
+            // exactly like a download that never started.
+            update::note_download_problem(release, &err.to_string());
             if tries >= TRIES {
                 // Back to the manual flow: the notice offers "Download and update".
                 q.wanted = None;

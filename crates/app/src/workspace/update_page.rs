@@ -416,9 +416,15 @@ fn body(
             status.action(check(false))
         }
         UpdateState::Failed(e) => {
-            Status::plain(Icon::Warning, theme::danger(), t!("update.failed"))
+            let mut status = Status::plain(Icon::Warning, theme::danger(), t!("update.failed"))
                 .line(e)
-                .action(check(true))
+                .action(check(true));
+            // A download that failed knows its release: the page it is on has the file, so a
+            // check that can't reach GitHub is never the end of the road.
+            if let Some((release, _)) = update::download_problem() {
+                status = status.action(browser(release));
+            }
+            status
         }
         UpdateState::Checking => {
             let mut status =
@@ -427,30 +433,44 @@ fn body(
             status.lines.extend(last_checked());
             status
         }
-        UpdateState::Available(release) => Status::news(
-            Icon::Bolt,
-            t!("update.available", version = release.version),
-        )
-        .action(notes(release.clone()))
-        .action(button(
-            "update-install",
-            t!("update.install"),
-            true,
-            move |_, _, cx| {
-                update::start_download(release.clone(), cx);
-            },
-        )),
+        UpdateState::Available(release) => {
+            let install = release.clone();
+            Status::news(
+                Icon::Bolt,
+                t!("update.available", version = release.version),
+            )
+            .action(notes(release.clone()))
+            .action(button(
+                "update-install",
+                t!("update.install"),
+                true,
+                move |_, _, cx| {
+                    update::start_download(install.clone(), cx);
+                },
+            ))
+            .action(browser(release))
+        }
         // With automatic updates on a found version goes straight to downloading: the same line
         // that said "Checking", then the ready line (never "available" with buttons first).
-        UpdateState::Downloading(release, got, total) => Status::plain(
-            Icon::Refresh,
-            theme::text_muted(),
-            if quiet {
-                found_downloading_text(&release.version, got, total)
-            } else {
-                downloading_text(&release.version, got, total)
-            },
-        ),
+        UpdateState::Downloading(release, got, total) => {
+            let mut status = Status::plain(
+                Icon::Refresh,
+                theme::text_muted(),
+                if quiet {
+                    found_downloading_text(&release.version, got, total)
+                } else {
+                    downloading_text(&release.version, got, total)
+                },
+            );
+            // A try that failed says why, so a background retry (the next one is a minute or an
+            // hour away) never looks like a download that never started.
+            if let Some((problem, why)) = update::download_problem()
+                && problem.version == release.version
+            {
+                status = status.line(t!("update.download_failed", why = why).into_owned());
+            }
+            status.action(browser(release.clone()))
+        }
         UpdateState::Ready(release, exe) => Status::news(
             Icon::Bolt,
             t!("update.available", version = release.version),
@@ -750,6 +770,17 @@ fn status_block(status: Status) -> AnyElement {
         .into_any_element()
 }
 
+/// "Download from the browser": the release page, where the file can be fetched by hand when the
+/// program's own download cannot get through (a blocked host, a proxy, a firewall).
+fn browser(release: update::Release) -> AnyElement {
+    button(
+        "update-browser",
+        t!("update.browser"),
+        false,
+        move |_, _, cx| open_url(&release.page, cx),
+    )
+}
+
 pub(super) fn button(
     id: &'static str,
     label: Cow<'static, str>,
@@ -869,6 +900,7 @@ fn update_notice(cx: &mut Context<Workspace>) -> Option<AnyElement> {
     let actions = match state {
         UpdateState::Available(release) => {
             let notes = release.clone();
+            let page = release.page.clone();
             vec![
                 button(
                     "update-notice-notes",
@@ -890,6 +922,12 @@ fn update_notice(cx: &mut Context<Workspace>) -> Option<AnyElement> {
                     t!("update.install"),
                     true,
                     move |_, _, cx| update::start_download(release.clone(), cx),
+                ),
+                button(
+                    "update-notice-browser",
+                    t!("update.browser"),
+                    false,
+                    move |_, _, cx| open_url(&page, cx),
                 ),
             ]
         }
