@@ -19,7 +19,8 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Bounds, Corners, RenderImage, Rgba, Window, canvas, point, prelude::*, px, size,
+    AnyElement, App, Bounds, RenderImage, Rgba, Window, canvas, div, point, prelude::*,
+    px, size,
 };
 
 use crate::theme::{self, Preset};
@@ -149,7 +150,7 @@ fn paint(bounds: Bounds<gpui::Pixels>, gold: Rgba, window: &mut Window, cx: &mut
     let right = bounds.right() - inset;
     let top = bounds.top() + inset;
     let bottom = bounds.bottom() - inset;
-    let quad = |at: gpui::Point<gpui::Pixels>, width, height| {
+    let mut quad = |at: gpui::Point<gpui::Pixels>, width, height| {
         window.paint_quad(gpui::fill(Bounds::new(at, size(width, height)), ink));
     };
     // Top left, top right, bottom left, bottom right: a horizontal arm and a vertical one each.
