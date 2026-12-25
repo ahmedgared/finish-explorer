@@ -190,10 +190,15 @@ $indexd = Join-Path $dir 'arke-indexd.exe'
 $video = Join-Path $dir 'arke-video-host.exe'
 Check (Test-Path $indexd) 'arke-indexd.exe is in the install folder'
 Check (Test-Path $video) 'arke-video-host.exe is in the install folder'
-foreach ($f in @($exe, $indexd, $video)) {
-  $w = (Get-Item $f).LastWriteTime
-  Check ($w -ge $r.Started.AddSeconds(-5)) "$([IO.Path]::GetFileName($f)) was written by this install ($w)"
-}
+# Inno keeps each file's own timestamp, so the timestamps say nothing about the install. What
+# proves the install wrote this release's files is the bytes: the installed exe against the
+# digest the release publishes for the same binary.
+$rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/tags/v$Version" -UseBasicParsing
+$want = ($rel.assets | Where-Object { $_.name -eq "FinishExplorer-$Version.exe" }).digest
+$got = 'sha256:' + (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+Say "installed exe sha256: $got"
+Say "release's FinishExplorer-$Version.exe: $want"
+Check ($want -and $got -eq $want) 'the installed FinishExplorer.exe is byte for byte the binary the release publishes'
 $line = AppVersion $exe
 Check ($line -match "Finish Explorer\s+$([regex]::Escape($Version))") "FinishExplorer.exe --version says Finish Explorer $Version"
 Check ($line -match [regex]::Escape($dir)) "FinishExplorer.exe --version prints the installed path"
