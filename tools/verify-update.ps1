@@ -93,7 +93,17 @@ function Kill-App {
   }
   Start-Sleep 2
 }
-# A click on the first visible button whose name matches one of `$names`.
+# Waits until the accessibility tree stops growing, so a page is drawn before it is read.
+function Settle($root, $secs = 12) {
+  $count = -1; $stable = 0
+  for ($i = 0; $i -lt $secs -and $stable -lt 3; $i++) {
+    $n = $root.FindAll($desc, $cond).Count
+    if ($n -eq $count) { $stable++ } else { $stable = 0; $count = $n }
+    Start-Sleep 1
+  }
+  Say "tree settled at $count elements"
+}
+# A click on the first visible button whose name holds one of `$names`.
 function Click-Button($root, $names) {
   foreach ($el in $root.FindAll($desc, $cond)) {
     try {
@@ -101,7 +111,7 @@ function Click-Button($root, $names) {
       if ($c.IsOffscreen) { continue }
       if ($c.ControlType.ProgrammaticName -notmatch 'Button|Hyperlink') { continue }
       foreach ($n in $names) {
-        if ($c.Name -and $c.Name.Trim() -eq $n) {
+        if ($c.Name -and $c.Name -like "*$n*") {
           $r = $c.BoundingRectangle
           Say "clicking '$($c.Name)' at $([int]$r.X),$([int]$r.Y)"
           [W]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
@@ -144,25 +154,42 @@ for ($i = 0; $i -lt 120 -and $window -eq [IntPtr]::Zero; $i++) { Start-Sleep -Mi
 Check ($window -ne [IntPtr]::Zero) 'the app showed a window'
 if ($window -eq [IntPtr]::Zero) { exit 1 }
 
-# 3. Settings › About, then "Download and update".
+# 3. Settings › About. The page is proved by the copyright line it alone carries; a click that
+#    lands before the panel is drawn is tried again.
 [W]::Front($window); Start-Sleep 2
 [W]::Chord(0x11, 0xBC)
-Start-Sleep 3
+Start-Sleep 2
 $root = $AE::FromHandle($window)
-$nav = $null
-foreach ($el in $root.FindAll($desc, $cond)) {
-  try { $c = $el.Current; if ($c.Name -match '^About' -and -not $c.IsOffscreen) { $nav = $el; break } } catch { }
-}
-Check ($null -ne $nav) 'Settings lists the About page'
-if ($nav) {
+Settle $root
+$onAbout = $false
+for ($try = 1; $try -le 3 -and -not $onAbout; $try++) {
+  $nav = $null
+  foreach ($el in $root.FindAll($desc, $cond)) {
+    try { $c = $el.Current; if ($c.Name -match '^About' -and -not $c.IsOffscreen) { $nav = $el; break } } catch { }
+  }
+  if (-not $nav) { Say "try ${try}: no About item in the settings list"; Start-Sleep 3; continue }
   $r = $nav.Current.BoundingRectangle
+  Say "try ${try}: opening '$($nav.Current.Name)' at $([int]$r.X),$([int]$r.Y)"
   [W]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
   Start-Sleep 3
+  Settle $root 8
+  foreach ($el in $root.FindAll($desc, $cond)) {
+    try { if ($el.Current.Name -match 'Koimsurai') { $onAbout = $true; break } } catch { }
+  }
 }
-$root = $AE::FromHandle($window)
-Check (Click-Button $root @('Download and update')) 'the card offers "Download and update", and it was clicked'
+Check $onAbout 'the About page opened'
 
-# 4. Wait for the download, then press the restart it asks for.
+# 4. A check by hand, since this profile leaves automatic checks off; then the two steps a user
+#    takes. Each is waited for, so a slow check or a slow download is not a failure.
+if (Click-Button $root @('Check now')) { Start-Sleep 5 }
+$offered = $false
+for ($i = 0; $i -lt 24 -and -not $offered; $i++) {
+  try { $root = $AE::FromHandle($window) } catch { break }
+  if (Click-Button $root @('Download and update')) { $offered = $true; break }
+  Start-Sleep 5
+}
+Check $offered 'the card offered "Download and update", and it was clicked'
+
 $restarted = $false
 for ($i = 0; $i -lt 60 -and -not $restarted; $i++) {
   Start-Sleep 5
