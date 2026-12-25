@@ -71,7 +71,7 @@ $cond = [System.Windows.Automation.Condition]::TrueCondition
 
 $dir = Join-Path $env:LOCALAPPDATA 'Programs\Finish Explorer'
 $exe = Join-Path $dir 'FinishExplorer.exe'
-$real = @{ AppData = $env:APPDATA; LocalAppData = $env:LOCALAPPDATA }
+$real = @{ AppData = $env:APPDATA }
 
 function FileVersion($path) {
   if (-not (Test-Path $path)) { return '' }
@@ -145,10 +145,10 @@ Remove-Item $profile -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force "$profile\Roaming\Finish Explorer", "$profile\Local" | Out-Null
 @{ onboarding_done = $true; keep_running = $false; update_auto = $false; theme = 'dark' } |
   ConvertTo-Json -Depth 4 | Set-Content "$profile\Roaming\Finish Explorer\settings.json"
-$env:APPDATA = "$profile\Roaming"; $env:LOCALAPPDATA = "$profile\Local"
+$env:APPDATA = "$profile\Roaming"
 $env:ARKE_NO_FOLDER_HANDLER = '1'; $env:ARKE_UNINSTALL_SANDBOX = '1'; $env:ARKE_NO_TRAY = '1'
 $proc = Start-Process -FilePath $exe -PassThru
-$env:APPDATA = $real.AppData; $env:LOCALAPPDATA = $real.LocalAppData
+$env:APPDATA = $real.AppData
 $window = [IntPtr]::Zero
 for ($i = 0; $i -lt 120 -and $window -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 500; $window = [W]::WindowOf([uint32]$proc.Id) }
 Check ($window -ne [IntPtr]::Zero) 'the app showed a window'
@@ -231,9 +231,9 @@ Check ($line -match "Finish Explorer\s+$([regex]::Escape($To))") "the updated pr
 
 # 6. And the app it starts reads the same version on its About page.
 Kill-App
-$env:APPDATA = "$profile\Roaming"; $env:LOCALAPPDATA = "$profile\Local"
+$env:APPDATA = "$profile\Roaming"
 $proc = Start-Process -FilePath $exe -PassThru
-$env:APPDATA = $real.AppData; $env:LOCALAPPDATA = $real.LocalAppData
+$env:APPDATA = $real.AppData
 $window = [IntPtr]::Zero
 for ($i = 0; $i -lt 120 -and $window -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 500; $window = [W]::WindowOf([uint32]$proc.Id) }
 if ($window -ne [IntPtr]::Zero) {
