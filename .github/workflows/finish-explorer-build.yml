@@ -32,7 +32,7 @@ jobs:
       - name: build (release-fast, no LTO, much quicker than the fat-LTO release profile)
         shell: bash
         env:
-          ARKE_VERSION: "0.16.3"
+          ARKE_VERSION: "0.16.4"
           ARKE_CHANNEL: "stable"
           ARKE_RELEASES_REPO: "ahmedgared/finish-explorer"
         run: |

@@ -130,6 +130,10 @@ pub(crate) enum UpdateError {
     /// A download file could not be created, read or moved.
     #[error("{0}")]
     Io(#[from] std::io::Error),
+    /// GitHub answered, but not with the release list: a proxy, a captive portal or a changed
+    /// API. Reported as a failed check rather than "up to date", which would be a lie.
+    #[error("{}", t!("update.bad_answer"))]
+    BadAnswer,
     /// The download does not match its published SHA-256.
     #[error("{}", t!("update.bad_hash"))]
     BadHash,
@@ -293,7 +297,15 @@ pub(crate) fn check(channel: Channel) -> Result<Option<Release>, UpdateError> {
         &format!("https://api.github.com/repos/{repo}/releases?per_page=30"),
         &["Accept: application/vnd.github+json"],
     ) {
-        Ok(json) => pick(&json, channel, &current),
+        Ok(json) => match serde_json::from_str::<serde_json::Value>(&json) {
+            Ok(value) if value.is_array() => pick(&json, channel, &current),
+            // Anything else (an error object, a proxy's page) is not "no newer version": say so,
+            // so Settings › About doesn't report "up to date" for a check that never happened.
+            _ => {
+                log::warn!("update check: GitHub's answer was not the release list");
+                return Err(UpdateError::BadAnswer);
+            }
+        },
         // The API allows 60 requests an hour per address without signing in, soon used up
         // where many people share one (a school, an office, a café) (#183).
         Err(crate::platform::http::HttpError::Status(403 | 429)) => {
@@ -514,8 +526,17 @@ pub(crate) fn download_to(
         }
     }
     // Nothing goes in without the SHA-256 the release itself publishes for this asset (GitHub's
-    // `digest` field). A release that carries none is not installed: guessing is worse.
-    let expected = release.digest.clone().ok_or(UpdateError::BadHash)?;
+    // `digest` field). A release that carries none is not installed: guessing is worse. The
+    // releases feed lists a release without its digest, but the `.sha256` published beside the
+    // file is the same answer, so a check that fell back to the feed can still install.
+    let expected = match release.digest.clone() {
+        Some(digest) => digest,
+        None => {
+            let url = release.sha_url.as_deref().ok_or(UpdateError::BadHash)?;
+            let text = routed_text(url, &[])?;
+            digest_text(&text).ok_or(UpdateError::BadHash)?
+        }
+    };
     // Through the route first; a route that hands out something else (a mirror's error page
     // with status 200) gets one more try straight from GitHub.
     let mut direct = false;
@@ -611,6 +632,17 @@ impl std::fmt::Display for DigestError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "the file doesn't match its published SHA-256")
     }
+}
+
+/// A `.sha256` file's text as a digest: `sha256:<hex>`, from `sha256:<hex>`, `<hex>  <name>` or
+/// a bare `<hex>`, whichever the file holds.
+fn digest_text(text: &str) -> Option<String> {
+    let first = text.split_whitespace().next()?;
+    if first.len() == 71 && first.starts_with("sha256:") {
+        return Some(first.to_ascii_lowercase());
+    }
+    (first.len() == 64 && first.chars().all(|c| c.is_ascii_hexdigit()))
+        .then(|| format!("sha256:{}", first.to_ascii_lowercase()))
 }
 
 /// Whether `bytes` hash to `expected`, written `sha256:<hex>` (GitHub's release asset `digest`).

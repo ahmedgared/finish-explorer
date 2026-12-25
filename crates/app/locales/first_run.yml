@@ -2456,3 +2456,22 @@ welcome.tip:
   uk: Вітальну сторінку можна відкрити знову в розділі Налаштування › Про програму й оновлення.
   sk: Uvítaciu stránku môžete znova otvoriť v časti Nastavenia › Informácie a aktualizácie.
   cs: Uvítací stránku můžete znovu otevřít v části Nastavení › O aplikaci a aktualizace.
+
+update.bad_answer:
+  en: "Couldn't read the update list from GitHub. Check the connection and try again."
+  zh-TW: "Couldn't read the update list from GitHub. Check the connection and try again."
+  zh-CN: "Couldn't read the update list from GitHub. Check the connection and try again."
+  de: "Couldn't read the update list from GitHub. Check the connection and try again."
+  es: "Couldn't read the update list from GitHub. Check the connection and try again."
+  fr: "Couldn't read the update list from GitHub. Check the connection and try again."
+  it: "Couldn't read the update list from GitHub. Check the connection and try again."
+  ja: "Couldn't read the update list from GitHub. Check the connection and try again."
+  ko: "Couldn't read the update list from GitHub. Check the connection and try again."
+  pl: "Couldn't read the update list from GitHub. Check the connection and try again."
+  pt-BR: "Couldn't read the update list from GitHub. Check the connection and try again."
+  ru: "Couldn't read the update list from GitHub. Check the connection and try again."
+  sk: "Couldn't read the update list from GitHub. Check the connection and try again."
+  th: "Couldn't read the update list from GitHub. Check the connection and try again."
+  uk: "Couldn't read the update list from GitHub. Check the connection and try again."
+  vi: "Couldn't read the update list from GitHub. Check the connection and try again."
+  cs: "Couldn't read the update list from GitHub. Check the connection and try again."
