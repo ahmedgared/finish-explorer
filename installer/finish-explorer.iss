@@ -6,7 +6,7 @@
 ; the bottom. Inno Setup 6.7's own dark style does the window, the buttons and the title bar;
 ; nothing else is needed (no plugins, no native dependencies).
 #define AppName "Finish Explorer"
-#define AppVersion "0.16.7"
+#define AppVersion "0.16.8"
 #define AppExe "FinishExplorer.exe"
 ; The uninstall entry's name under Uninstall\ (Inno Setup's AppId without its braces).
 #define AppIdValue "7C1E52A0-3B4D-4E7A-9F62-1B8D5C0A9E31_is1"
@@ -20,7 +20,7 @@ AppPublisher={#AppName}
 VersionInfoVersion={#AppVersion}
 ; Always this user's own folder: an update replaces the program with no approval asked for, so
 ; the program can install it itself. {autopf} was the machine's folder on the builds before
-; 0.16.7, which is why their updates needed an administrator and could fail without a word.
+; 0.16.8, which is why their updates needed an administrator and could fail without a word.
 DefaultDirName={localappdata}\Programs\{#AppName}
 ; Never the folder an older build used: an all-users copy in Program Files cannot be written
 ; without approval, and reusing it would put the update back where it cannot go in.
@@ -265,7 +265,7 @@ end;
   replaced, which is how a new build once looked as if it had not installed. The indexer goes too,
   since it loads the same binaries. Best effort: a process that is not running is not an error. }
 { Where an older build installed the program for all users: its uninstaller, or '' when there
-  is none. 0.15.x asked for an administrator and went into Program Files; 0.16.7 onwards is this
+  is none. 0.15.x asked for an administrator and went into Program Files; 0.16.8 onwards is this
   user's own, so the old copy is what has to go. }
 function OldAllUsersUninstaller(): String;
 var
@@ -290,7 +290,10 @@ var
   ResultCode: Integer;
   Old: String;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM FinishExplorer.exe /T', '',
+  { Without /T: an update starts this installer from inside the program, so the installer is one
+    of that program's child processes, and /T would kill it along with the program before it had
+    installed anything. That is what made the Update button do nothing. }
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM FinishExplorer.exe', '',
     SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM arke-indexd.exe /T', '',
     SW_HIDE, ewWaitUntilTerminated, ResultCode);
