@@ -1,0 +1,35 @@
+# Proves the in-app update on a Windows runner: installs one published version, then lets the
+# program download and install the next one by itself, with no manual step and no approval.
+name: verify-update
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Version to install first
+        required: true
+        default: "0.16.6"
+      to:
+        description: Version the app should update itself to
+        required: true
+        default: "0.16.7"
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: in-app update
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: update in the app
+        shell: pwsh
+        run: ./tools/verify-update.ps1 -From "${{ inputs.from }}" -To "${{ inputs.to }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-update-${{ inputs.from }}-to-${{ inputs.to }}
+          path: verify-update
+          if-no-files-found: warn

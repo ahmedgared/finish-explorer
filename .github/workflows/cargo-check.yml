@@ -28,7 +28,7 @@ jobs:
       - name: check
         shell: bash
         env:
-          ARKE_VERSION: "0.16.6"
+          ARKE_VERSION: "0.16.7"
           ARKE_CHANNEL: "stable"
           ARKE_RELEASES_REPO: "ahmedgared/finish-explorer"
         run: cargo check --locked -p arke-app --bins
