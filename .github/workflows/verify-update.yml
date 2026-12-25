@@ -23,7 +23,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: update in the app
         shell: pwsh
         run: ./tools/verify-update.ps1 -From "${{ inputs.from }}" -To "${{ inputs.to }}"
