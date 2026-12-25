@@ -181,6 +181,24 @@ Check $onAbout 'the About page opened'
 
 # 4. A check by hand, since this profile leaves automatic checks off; then the two steps a user
 #    takes. Each is waited for, so a slow check or a slow download is not a failure.
+# The card's buttons live in its open part, and every button the page offers goes to the log, so a
+# name that differs from the one expected is visible rather than a silent miss.
+function Log-Buttons($root, $tag) {
+  $names = New-Object Collections.Generic.List[string]
+  foreach ($el in $root.FindAll($desc, $cond)) {
+    try {
+      $c = $el.Current
+      if ($c.ControlType.ProgrammaticName -match 'Button|Hyperlink' -and $c.Name) { $names.Add($c.Name) }
+    } catch { }
+  }
+  Say "${tag}: buttons: $($names -join ' | ')"
+}
+Log-Buttons $root 'About page, card closed'
+foreach ($hint in 'Updates', 'Not checked yet', 'Check now', 'Up to date') {
+  if (Click-Button $root @($hint)) { Start-Sleep 2; break }
+}
+Log-Buttons $root 'About page, card opened'
+
 if (Click-Button $root @('Check now')) { Start-Sleep 5 }
 $offered = $false
 for ($i = 0; $i -lt 24 -and -not $offered; $i++) {
