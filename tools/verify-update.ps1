@@ -220,7 +220,7 @@ if ($window -ne [IntPtr]::Zero) {
 Kill-App
 
 $verdict = if ($script:fails -eq 0) { 'all checks passed' } else { "$($script:fails) check(s) failed" }
-Say "in-app update $From -> $To: $verdict"
+Say "in-app update $From -> ${To}: $verdict"
 Sum "## In-app update: $From → $To`n"
 Sum "- installed $From the way a user does, in this user's own folder"
 Sum "- clicked Download and update, then Restart now, in the program"
