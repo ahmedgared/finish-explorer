@@ -273,7 +273,7 @@ var
 begin
   Result := '';
   if RegQueryStringValue(HKLM,
-       'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + AppIdValue,
+       'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{#AppIdValue}',
        'UninstallString', Uninstaller) and (Uninstaller <> '') then
   begin
     Result := RemoveQuotes(Uninstaller);
