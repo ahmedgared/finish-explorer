@@ -1,0 +1,38 @@
+# The release gate, on the files a release publishes: installs the previous version, starts it,
+# installs the new one over it, then proves the new version from the program itself (--version and
+# Settings › About) and that no process of the old build survived. Run by hand after publishing.
+name: verify-install
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release to verify
+        required: true
+        default: "0.16.5"
+      previous:
+        description: Version to install first and upgrade from
+        required: true
+        default: "0.16.4"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: install, upgrade, and read the version back
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: verify
+        shell: pwsh
+        run: ./tools/verify-install.ps1 -Version "${{ inputs.version }}" -Previous "${{ inputs.previous }}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-install-${{ inputs.version }}
+          path: verify-install
+          if-no-files-found: warn

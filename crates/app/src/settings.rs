@@ -397,6 +397,11 @@ pub(crate) enum ThemePreset {
     Paper,
     Rose,
     Slate,
+    Onyx,
+    Ocean,
+    Sunset,
+    Mocha,
+    Mint,
 }
 
 impl ThemePreset {
@@ -412,6 +417,11 @@ impl ThemePreset {
             Self::Paper => Some(crate::theme::Preset::Paper),
             Self::Rose => Some(crate::theme::Preset::Rose),
             Self::Slate => Some(crate::theme::Preset::Slate),
+            Self::Onyx => Some(crate::theme::Preset::Onyx),
+            Self::Ocean => Some(crate::theme::Preset::Ocean),
+            Self::Sunset => Some(crate::theme::Preset::Sunset),
+            Self::Mocha => Some(crate::theme::Preset::Mocha),
+            Self::Mint => Some(crate::theme::Preset::Mint),
         }
     }
 
@@ -427,6 +437,11 @@ impl ThemePreset {
             crate::theme::Preset::Paper => Self::Paper,
             crate::theme::Preset::Rose => Self::Rose,
             crate::theme::Preset::Slate => Self::Slate,
+            crate::theme::Preset::Onyx => Self::Onyx,
+            crate::theme::Preset::Ocean => Self::Ocean,
+            crate::theme::Preset::Sunset => Self::Sunset,
+            crate::theme::Preset::Mocha => Self::Mocha,
+            crate::theme::Preset::Mint => Self::Mint,
         }
     }
 }

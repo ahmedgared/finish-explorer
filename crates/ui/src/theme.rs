@@ -1102,6 +1102,70 @@ pub(crate) const SLATE: Palette = Palette {
     ..LIGHT
 };
 
+/// Onyx: true black for an OLED panel, a silver accent and nothing above the black but the
+/// floating layers. Compact rows, sharp corners, solid.
+pub(crate) const ONYX: Palette = Palette {
+    ground: hex(0x000000),
+    surface: hex(0x000000),
+    overlay: hex(0x1b1c1f),
+    ink: hex(0xe7e9ed),
+    signal: hex(0xc7ccd6),
+    on_signal: hex(0x0a0b0d),
+    // Black gives lines and washes less to stand on, as in [`PURE`].
+    a_line: 0.13,
+    a_line_strong: 0.22,
+    a_wash: 0.07,
+    a_wash_strong: 0.11,
+    a_signal_wash: 0.14,
+    a_selected: 0.24,
+    a_fill_disabled: 0.14,
+    ..DARK
+};
+
+/// Ocean: a deep teal paper with a sea-glass ink and a teal signal. Usual rows, mica.
+pub(crate) const OCEAN: Palette = Palette {
+    ground: hex(0x04161c),
+    surface: hex(0x0a2029),
+    overlay: hex(0x14313c),
+    ink: hex(0xd6ecf2),
+    signal: hex(0x2dd4bf),
+    on_signal: hex(0x03181a),
+    ..DARK
+};
+
+/// Sunset: a wine paper with a warm ink and coral as the signal, roomy rows, soft corners, mica.
+pub(crate) const SUNSET: Palette = Palette {
+    ground: hex(0x1a0b12),
+    surface: hex(0x26101a),
+    overlay: hex(0x341826),
+    ink: hex(0xf7e3d9),
+    signal: hex(0xff7a45),
+    on_signal: hex(0x1f0b06),
+    ..DARK
+};
+
+/// Mocha: a coffee-brown paper with a cream ink and caramel as the signal, usual rows, solid.
+pub(crate) const MOCHA: Palette = Palette {
+    ground: hex(0x120e0a),
+    surface: hex(0x1c1611),
+    overlay: hex(0x2a221a),
+    ink: hex(0xefe3d5),
+    signal: hex(0xcf9a63),
+    on_signal: hex(0x1a1108),
+    ..DARK
+};
+
+/// Mint: a mint paper with a dark green ink and a deep teal signal, roomy rows, mica.
+pub(crate) const MINT: Palette = Palette {
+    ground: hex(0xdcefe4),
+    surface: hex(0xf2fbf6),
+    overlay: hex(0xffffff),
+    ink: hex(0x14261d),
+    signal: hex(0x0f766e),
+    on_signal: hex(0xf2fffb),
+    ..LIGHT
+};
+
 /// Which dark theme is used.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[repr(u8)]
@@ -1143,11 +1207,16 @@ pub enum Preset {
     Paper,
     Rose,
     Slate,
+    Onyx,
+    Ocean,
+    Sunset,
+    Mocha,
+    Mint,
 }
 
 impl Preset {
     /// Every theme, in the order the gallery shows them.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 14] = [
         Self::Carbon,
         Self::Midnight,
         Self::Forest,
@@ -1157,6 +1226,11 @@ impl Preset {
         Self::Paper,
         Self::Rose,
         Self::Slate,
+        Self::Onyx,
+        Self::Ocean,
+        Self::Sunset,
+        Self::Mocha,
+        Self::Mint,
     ];
 
     /// Its name's locale key.
@@ -1171,6 +1245,11 @@ impl Preset {
             Self::Paper => "themes.paper",
             Self::Rose => "themes.rose",
             Self::Slate => "themes.slate",
+            Self::Onyx => "themes.onyx",
+            Self::Ocean => "themes.ocean",
+            Self::Sunset => "themes.sunset",
+            Self::Mocha => "themes.mocha",
+            Self::Mint => "themes.mint",
         }
     }
 
@@ -1186,6 +1265,11 @@ impl Preset {
             Self::Paper => "themes.paper_note",
             Self::Rose => "themes.rose_note",
             Self::Slate => "themes.slate_note",
+            Self::Onyx => "themes.onyx_note",
+            Self::Ocean => "themes.ocean_note",
+            Self::Sunset => "themes.sunset_note",
+            Self::Mocha => "themes.mocha_note",
+            Self::Mint => "themes.mint_note",
         }
     }
 
@@ -1201,6 +1285,11 @@ impl Preset {
             Self::Paper => &PAPER,
             Self::Rose => &ROSE,
             Self::Slate => &SLATE,
+            Self::Onyx => &ONYX,
+            Self::Ocean => &OCEAN,
+            Self::Sunset => &SUNSET,
+            Self::Mocha => &MOCHA,
+            Self::Mint => &MINT,
         }
     }
 
@@ -1208,7 +1297,15 @@ impl Preset {
     pub const fn dark(self) -> bool {
         matches!(
             self,
-            Self::Carbon | Self::Midnight | Self::Forest | Self::Plum | Self::Pharaoh
+            Self::Carbon
+                | Self::Midnight
+                | Self::Forest
+                | Self::Plum
+                | Self::Pharaoh
+                | Self::Onyx
+                | Self::Ocean
+                | Self::Sunset
+                | Self::Mocha
         )
     }
 
@@ -1224,14 +1321,19 @@ impl Preset {
             Self::Paper => 0x00b4_5309,
             Self::Rose => 0x00be_123c,
             Self::Slate => 0x000f_6fc4,
+            Self::Onyx => 0x00c7_ccd6,
+            Self::Ocean => 0x002d_d4bf,
+            Self::Sunset => 0x00ff_7a45,
+            Self::Mocha => 0x00cf_9a63,
+            Self::Mint => 0x000f_766e,
         }
     }
 
     /// How tightly it packs rows.
     pub const fn density(self) -> Density {
         match self {
-            Self::Midnight | Self::Pharaoh | Self::Slate => Density::Compact,
-            Self::Desert | Self::Rose => Density::Comfortable,
+            Self::Midnight | Self::Pharaoh | Self::Slate | Self::Onyx => Density::Compact,
+            Self::Desert | Self::Rose | Self::Sunset | Self::Mint => Density::Comfortable,
             _ => Density::Standard,
         }
     }
@@ -1245,13 +1347,27 @@ impl Preset {
             Self::Desert => 120,
             Self::Plum => 140,
             Self::Rose => 150,
+            Self::Onyx => 60,
+            Self::Ocean => 90,
+            Self::Sunset => 130,
+            Self::Mocha => 110,
+            Self::Mint => 120,
             _ => 100,
         }
     }
 
     /// Whether it wants the window's material (Mica/Acrylic) behind the paper.
     pub const fn material(self) -> bool {
-        matches!(self, Self::Midnight | Self::Plum | Self::Desert | Self::Rose)
+        matches!(
+            self,
+            Self::Midnight
+                | Self::Plum
+                | Self::Desert
+                | Self::Rose
+                | Self::Ocean
+                | Self::Sunset
+                | Self::Mint
+        )
     }
 }
 
@@ -1267,19 +1383,7 @@ pub fn preset() -> Option<Preset> {
     if raw == NO_PRESET {
         return None;
     }
-    Some(
-        [
-            Preset::Carbon,
-            Preset::Midnight,
-            Preset::Forest,
-            Preset::Plum,
-            Preset::Pharaoh,
-            Preset::Desert,
-            Preset::Paper,
-            Preset::Rose,
-            Preset::Slate,
-        ][usize::from(raw).min(8)],
-    )
+    Some(Preset::ALL[usize::from(raw).min(Preset::ALL.len() - 1)])
 }
 
 /// Switches the theme. Returns whether it changed; windows must repaint if so.
