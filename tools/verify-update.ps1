@@ -225,6 +225,20 @@ while ((Get-Date) -lt $deadline) {
   Start-Sleep 5
 }
 Say "on disk after the in-app update: '$installed'"
+# What the program and the installer wrote: a step that failed says why there, and the artifact
+# keeps it.
+foreach ($src in @((Join-Path $env:LOCALAPPDATA 'Finish Explorer'),
+                   (Join-Path $env:LOCALAPPDATA 'Finish Explorer\updates'))) {
+  if (-not (Test-Path $src)) { Say "missing: $src"; continue }
+  Say "contents of ${src}:"
+  Get-ChildItem $src -File -ErrorAction SilentlyContinue |
+    ForEach-Object { Say ("  {0} {1} bytes {2}" -f $_.Name, $_.Length, $_.LastWriteTime) }
+  Get-ChildItem $src -Filter *.log -File -ErrorAction SilentlyContinue | ForEach-Object {
+    Copy-Item $_.FullName (Join-Path $out $_.Name) -Force
+    Say "--- $($_.Name), last 80 lines"
+    Get-Content $_.FullName -Tail 80 | ForEach-Object { Say "  $_" }
+  }
+}
 Check ($installed -like "$To*") "the in-app update replaced the program with $To (got '$installed')"
 $line = AppVersion $exe
 Check ($line -match "Finish Explorer\s+$([regex]::Escape($To))") "the updated program says $To itself"
