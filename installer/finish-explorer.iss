@@ -8,6 +8,8 @@
 #define AppName "Finish Explorer"
 #define AppVersion "0.16.6"
 #define AppExe "FinishExplorer.exe"
+; The uninstall entry's name under Uninstall\ (Inno Setup's AppId without its braces).
+#define AppIdValue "7C1E52A0-3B4D-4E7A-9F62-1B8D5C0A9E31_is1"
 
 [Setup]
 AppId={{7C1E52A0-3B4D-4E7A-9F62-1B8D5C0A9E31}
@@ -16,11 +18,19 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppName}
 VersionInfoVersion={#AppVersion}
-DefaultDirName={autopf}\{#AppName}
+; Always this user's own folder: an update replaces the program with no approval asked for, so
+; the program can install it itself. {autopf} was the machine's folder on the builds before
+; 0.16.6, which is why their updates needed an administrator and could fail without a word.
+DefaultDirName={localappdata}\Programs\{#AppName}
+; Never the folder an older build used: an all-users copy in Program Files cannot be written
+; without approval, and reusing it would put the update back where it cannot go in.
+UsePreviousAppDir=no
 DefaultGroupName={#AppName}
 ; Per-user by default: no UAC, the app can update itself silently later, and nothing is written
 ; outside this user's profile.
 PrivilegesRequired=lowest
+; No way to run it elevated: an all-users copy is the thing being left behind, not the way in.
+PrivilegesRequiredOverridesAllowed=
 ; A running copy is closed and replaced: without this the old exe kept running and the new
 ; build looked like it had not installed at all.
 CloseApplications=force
@@ -254,14 +264,50 @@ end;
 { Stop a copy that is still running before Setup writes the files: a running exe cannot be
   replaced, which is how a new build once looked as if it had not installed. The indexer goes too,
   since it loads the same binaries. Best effort: a process that is not running is not an error. }
+{ Where an older build installed the program for all users: its uninstaller, or '' when there
+  is none. 0.15.x asked for an administrator and went into Program Files; 0.16.6 onwards is this
+  user's own, so the old copy is what has to go. }
+function OldAllUsersUninstaller(): String;
+var
+  Uninstaller: String;
+begin
+  Result := '';
+  if RegQueryStringValue(HKLM,
+       'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + AppIdValue,
+       'UninstallString', Uninstaller) and (Uninstaller <> '') then
+  begin
+    Result := RemoveQuotes(Uninstaller);
+    Exit;
+  end;
+  { A copy put there by hand, with no entry to find it by. }
+  Uninstaller := ExpandConstant('{commonpf}\{#AppName}\unins000.exe');
+  if FileExists(Uninstaller) then
+    Result := Uninstaller;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
+  Old: String;
 begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM FinishExplorer.exe /T', '',
     SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM arke-indexd.exe /T', '',
     SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  { One install, not two. Removing the old all-users copy needs the approval only that removal
+    asks for; a silent install (an update the program runs itself) never asks, so it is left to
+    the user to remove. }
+  Old := OldAllUsersUninstaller();
+  if (Old <> '') and not WizardSilent then
+  begin
+    if MsgBox('An older copy of Finish Explorer is installed for all users, in Program Files.'
+         + #13#10#13#10
+         + 'This version installs for you alone, so it can update itself without asking for an'
+         + ' administrator. Remove the old copy now? Windows will ask for approval.',
+         mbConfirmation, MB_YESNO) = IDYES then
+      ShellExec('runas', Old, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '',
+        SW_SHOW, ewWaitUntilTerminated, ResultCode);
+  end;
   Result := '';
 end;
 

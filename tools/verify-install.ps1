@@ -76,7 +76,9 @@ public static class W {
 $AE = [System.Windows.Automation.AutomationElement]
 $desc = [System.Windows.Automation.TreeScope]::Descendants
 $cond = [System.Windows.Automation.Condition]::TrueCondition
-$dir = Join-Path $env:RUNNER_TEMP 'FinishExplorer'
+# Where the installer puts it by itself: this user's own folder, no approval asked for. Nothing
+# here passes /DIR, so the gate tests the default a user gets.
+$dir = Join-Path $env:LOCALAPPDATA 'Programs\Finish Explorer'
 $exe = Join-Path $dir 'FinishExplorer.exe'
 
 function Get-Setup($v) {
@@ -94,7 +96,7 @@ function Install-It($setup) {
   $started = Get-Date
   $log = Join-Path $env:RUNNER_TEMP ("setup-" + [IO.Path]::GetFileNameWithoutExtension($setup) + ".log")
   $p = Start-Process -FilePath $setup -PassThru -Wait -ArgumentList @(
-    '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=$dir", "/LOG=$log")
+    '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/LOG=$log")
   Say "setup exit code: $($p.ExitCode)"
   return @{ Code = $p.ExitCode; Started = $started }
 }
@@ -143,12 +145,17 @@ function ThrowawayProfile($tag) {
 }
 
 function Start-App($profile) {
+  # The profile is for the app only: the child copies these when it starts, so they are put back
+  # at once and an install that follows still goes where a user's would.
+  $real = @{ AppData = $env:APPDATA; LocalAppData = $env:LOCALAPPDATA }
   $env:APPDATA = "$profile\Roaming"
   $env:LOCALAPPDATA = "$profile\Local"
   $env:ARKE_NO_FOLDER_HANDLER = '1'
   $env:ARKE_UNINSTALL_SANDBOX = '1'
   $env:ARKE_NO_TRAY = '1'
   $proc = Start-Process -FilePath $exe -PassThru
+  $env:APPDATA = $real.AppData
+  $env:LOCALAPPDATA = $real.LocalAppData
   $h = [IntPtr]::Zero
   for ($i = 0; $i -lt 120 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 500; $h = [W]::WindowOf([uint32]$proc.Id) }
   Say "app started: pid $($proc.Id), window $h"
@@ -162,6 +169,7 @@ Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
 $r = Install-It $setupPrev
 Check ($r.Code -eq 0) "the $Previous installer finished with exit code 0 (got $($r.Code))"
 Check (Test-Path $exe) "the $Previous install put FinishExplorer.exe in $dir"
+Check ($dir.StartsWith((Join-Path $env:LOCALAPPDATA 'Programs'), 'OrdinalIgnoreCase')) "it installed into this user's own folder, which needs no approval to write"
 Check ((FileVersion $exe) -like "$Previous*") "the installed binary's version resource is $Previous (got '$(FileVersion $exe)')"
 $prevLine = AppVersion $exe
 Check ($prevLine -match "Finish Explorer\s+$([regex]::Escape($Previous))") "FinishExplorer.exe --version says Finish Explorer $Previous"
